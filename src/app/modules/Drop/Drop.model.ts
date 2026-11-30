@@ -44,10 +44,13 @@ const DropReminderSchema = new Schema(
   {
     dropId: { type: Schema.Types.ObjectId, ref: "Drop", required: true, index: true },
     buyerId: { type: Schema.Types.ObjectId, ref: "Buyer", required: true, index: true },
+    remindAt: { type: Date, default: null },
+    notifiedAt: { type: Date, default: null },
   },
   { timestamps: true }
 );
 DropReminderSchema.index({ dropId: 1, buyerId: 1 }, { unique: true });
+DropReminderSchema.index({ notifiedAt: 1, remindAt: 1 });
 export const DropReminderModel = models.DropReminder || model("DropReminder", DropReminderSchema);
 
 export default DropModel;

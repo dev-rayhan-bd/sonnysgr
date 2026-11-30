@@ -73,7 +73,11 @@ const getUpcomingDropsController = catchAsync(async (req, res) => {
 
 const addDropReminderController = catchAsync(async (req, res) => {
   const { user } = req as AuthRequest;
-  const result = await DropServices.addDropReminderService(user.profileId, req.params.id);
+  const result = await DropServices.addDropReminderService(
+    user.profileId,
+    req.params.id as string,
+    req.body?.remindAt
+  );
 
   sendResponse(res, {
     statusCode: 200,
@@ -85,7 +89,7 @@ const addDropReminderController = catchAsync(async (req, res) => {
 
 const removeDropReminderController = catchAsync(async (req, res) => {
   const { user } = req as AuthRequest;
-  const result = await DropServices.removeDropReminderService(user.profileId, req.params.id);
+  const result = await DropServices.removeDropReminderService(user.profileId, req.params.id as string);
 
   sendResponse(res, {
     statusCode: 200,

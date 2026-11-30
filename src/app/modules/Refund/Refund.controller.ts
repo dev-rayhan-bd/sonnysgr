@@ -19,7 +19,8 @@ const checkRefundEligibility = catchAsync(async (req: Request, res: Response) =>
 
 const requestRefund = catchAsync(async (req: Request, res: Response) => {
   const { user } = req as AuthRequest;
-  const result = await RefundServices.createRefundRequest(user.profileId, req.body);
+  const files = (req.files as Express.Multer.File[] | undefined) ?? [];
+  const result = await RefundServices.createRefundRequest(user.profileId, req.body, files);
 
   sendResponse(res, {
     statusCode: StatusCodes.CREATED,
@@ -77,6 +78,18 @@ const getRetailerRefundClaims = catchAsync(async (req: Request, res: Response) =
   });
 });
 
+const getRetailerRefundClaimById = catchAsync(async (req: Request, res: Response) => {
+  const { user } = req as AuthRequest;
+  const result = await RefundServices.getRetailerRefundClaimById(user.profileId, req.params.id as string);
+
+  sendResponse(res, {
+    statusCode: StatusCodes.OK,
+    success: true,
+    message: "Refund claim retrieved.",
+    data: result,
+  });
+});
+
 const approveRefundClaim = catchAsync(async (req: Request, res: Response) => {
   const { user } = req as AuthRequest;
   const result = await RefundServices.approveRefundClaim(user.profileId, req.params.id as string, req.body);
@@ -107,6 +120,7 @@ const RefundController = {
   getMyRefundRequests,
   getRefundById,
   getRetailerRefundClaims,
+  getRetailerRefundClaimById,
   approveRefundClaim,
   rejectRefundClaim,
 };

@@ -3,7 +3,8 @@ import ApiError from "../../../error/ApiError";
 import { uploadFilesToCloudUrls } from "../../../helper/cloudStorage";
 import { IJwtPayload } from "../../../interface/jwt.interface";
 import AuthModel from "../auth/auth.model";
-import DropModel, { DropReminderModel } from "./Drop.model";
+import DropModel from "./Drop.model";
+import { DropReminderSubService } from "./subServices/DropReminderSubService";
 import { IDrop } from "./Drop.interface";
 
 const createDropService = async (
@@ -194,7 +195,10 @@ const getUpcomingDropsService = async (buyerId: string, query: Record<string, an
           },
           { $unwind: { path: "$retailer", preserveNullAndEmptyArrays: true } },
           {
-            $addFields: { reminderSet: { $gt: [{ $size: "$reminderSet" }, 0] } },
+            $addFields: {
+              reminderAt: { $ifNull: [{ $arrayElemAt: ["$reminderSet.remindAt", 0] }, null] },
+              reminderSet: { $gt: [{ $size: "$reminderSet" }, 0] },
+            },
           },
         ],
         total: [{ $count: "count" }],
@@ -208,29 +212,9 @@ const getUpcomingDropsService = async (buyerId: string, query: Record<string, an
   return { meta: { page, limit, total }, data: result?.data ?? [] };
 };
 
-const addDropReminderService = async (buyerId: string, dropId: string) => {
-  const drop = await DropModel.findOne({ _id: dropId, approvalStatus: "Approved" }).lean();
-  if (!drop) {
-    throw new ApiError(404, "Drop not found or not approved.");
-  }
-
-  await DropReminderModel.updateOne(
-    { dropId: new mongoose.Types.ObjectId(dropId), buyerId: new mongoose.Types.ObjectId(buyerId) },
-    { $setOnInsert: { dropId, buyerId } },
-    { upsert: true }
-  );
-
-  return { message: "Reminder set." };
-};
-
-const removeDropReminderService = async (buyerId: string, dropId: string) => {
-  await DropReminderModel.deleteOne({
-    dropId: new mongoose.Types.ObjectId(dropId),
-    buyerId: new mongoose.Types.ObjectId(buyerId),
-  });
-
-  return { message: "Reminder removed." };
-};
+const addDropReminderService = DropReminderSubService.setReminder.bind(DropReminderSubService);
+const removeDropReminderService = DropReminderSubService.removeReminder.bind(DropReminderSubService);
+const sendDueDropRemindersService = DropReminderSubService.sendDueReminders.bind(DropReminderSubService);
 
 const DropServices = {
   createDropService,
@@ -240,6 +224,7 @@ const DropServices = {
   getUpcomingDropsService,
   addDropReminderService,
   removeDropReminderService,
+  sendDueDropRemindersService,
 };
 
 export default DropServices;

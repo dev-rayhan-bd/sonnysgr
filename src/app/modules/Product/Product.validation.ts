@@ -109,11 +109,17 @@ const assignBarcodeValidation = z.object({
     .strict(),
 });
 
-const ProductValidations = { 
+// DELETE /product/recently-viewed/:productId
+const removeRecentlyViewedValidation = z.object({
+  params: z.object({ productId: objectIdField("productId") }),
+});
+
+const ProductValidations = {
     addNewProductValidation,
     lookupBarcodeValidation,
     scanRestockValidation,
     assignBarcodeValidation,
+    removeRecentlyViewedValidation,
  };
 
 export default ProductValidations;

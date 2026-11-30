@@ -1,10 +1,11 @@
 import mongoose from "mongoose";
 import AppError from "../../errors/AppError";
 import { StatusCodes } from "http-status-codes";
-import { IJwtPayload } from "../../../interface/jwt.interface";
 import RefundRequestModel from "./Refund.model";
 import { OrderModel, OrderItemModel } from "../Order/Order.model";
 import { ENUM_ORDER_STATUS } from "../../../utilities/enum";
+import { deleteFromCloud, uploadFilesToCloudUrls } from "../../../helper/cloudStorage";
+import { RefundClaimSubService } from "./subServices/RefundClaimSubService";
 
 const REFUND_ELIGIBILITY_DAYS = 30;
 
@@ -36,8 +37,12 @@ const getEligibility = async (buyerId: string, orderId: string) => {
   return { eligible: true, reason: null, order };
 };
 
-const createRefundRequest = async (buyerId: string, payload: any) => {
-  const { orderId, reason, description, requestedAmount, attachments } = payload;
+const createRefundRequest = async (
+  buyerId: string,
+  payload: { orderId: string; reason: string; description?: string; requestedAmount?: number | string },
+  files: Express.Multer.File[] = []
+) => {
+  const { orderId, reason, description } = payload;
 
   const eligibility = await getEligibility(buyerId, orderId);
   if (!eligibility.eligible) {
@@ -45,20 +50,51 @@ const createRefundRequest = async (buyerId: string, payload: any) => {
   }
 
   const order: any = eligibility.order;
+  const requestedAmount =
+    payload.requestedAmount !== undefined && payload.requestedAmount !== "" ? Number(payload.requestedAmount) : order.totalAmount;
+  if (requestedAmount > order.totalAmount) {
+    throw new AppError(
+      StatusCodes.BAD_REQUEST,
+      `Requested amount cannot exceed the order total ($${Number(order.totalAmount).toFixed(2)}).`
+    );
+  }
 
-  const refund = await RefundRequestModel.create({
-    orderId: new mongoose.Types.ObjectId(orderId),
-    buyerId: new mongoose.Types.ObjectId(buyerId),
-    retailerId: order.retailerId || ((await OrderItemModel.findOne({ orderId: order._id }).lean()) as any)?.retailerId,
-    reason,
-    description: description || "",
-    requestedAmount: requestedAmount || order.totalAmount,
-    attachments: attachments || [],
-    status: "Pending",
-  });
+  const firstItem = (await OrderItemModel.findOne({ orderId: order._id }).select("retailerId").lean()) as any;
+  const retailerId = order.retailerId || firstItem?.retailerId;
+  if (!retailerId) {
+    throw new AppError(StatusCodes.BAD_REQUEST, "This order has no store to send the refund request to.");
+  }
 
-  return refund;
+  const attachments = await uploadFilesToCloudUrls(files, "refunds");
+  try {
+    return await RefundRequestModel.create({
+      orderId: new mongoose.Types.ObjectId(orderId),
+      buyerId: new mongoose.Types.ObjectId(buyerId),
+      retailerId,
+      reason,
+      description: description || "",
+      requestedAmount,
+      attachments,
+      status: "Pending",
+    });
+  } catch (error) {
+    await Promise.all(attachments.map((url) => deleteFromCloud(url).catch(() => {})));
+    throw error;
+  }
 };
+
+const orderSummaryLookup: mongoose.PipelineStage.FacetPipelineStage[] = [
+  {
+    $lookup: {
+      from: "orders",
+      localField: "orderId",
+      foreignField: "_id",
+      pipeline: [{ $project: { orderNumber: 1, totalAmount: 1, orderStatus: 1, createdAt: 1 } }],
+      as: "order",
+    },
+  },
+  { $unwind: { path: "$order", preserveNullAndEmptyArrays: true } },
+];
 
 const getMyRefundRequests = async (buyerId: string, query: Record<string, any>) => {
   const limit = Number(query.limit) || 10;
@@ -68,31 +104,16 @@ const getMyRefundRequests = async (buyerId: string, query: Record<string, any>) 
   const matchStage: Record<string, any> = { buyerId: new mongoose.Types.ObjectId(buyerId) };
   if (query.status) matchStage.status = query.status;
 
-  const pipeline: mongoose.PipelineStage[] = [
+  const [result] = await RefundRequestModel.aggregate([
     { $match: matchStage },
     { $sort: { createdAt: -1 } },
     {
       $facet: {
-        data: [
-          { $skip: skip },
-          { $limit: limit },
-          {
-            $lookup: {
-              from: "orders",
-              localField: "orderId",
-              foreignField: "_id",
-              pipeline: [{ $project: { orderNumber: 1, totalAmount: 1, orderStatus: 1, createdAt: 1 } }],
-              as: "order",
-            },
-          },
-          { $unwind: { path: "$order", preserveNullAndEmptyArrays: true } },
-        ],
+        data: [{ $skip: skip }, { $limit: limit }, ...orderSummaryLookup],
         total: [{ $count: "count" }],
       },
     },
-  ];
-
-  const [result] = await RefundRequestModel.aggregate(pipeline);
+  ]);
   const total = result?.total?.[0]?.count ?? 0;
 
   return { meta: { page, limit, total }, data: result?.data ?? [] };
@@ -106,16 +127,7 @@ const getRefundById = async (buyerId: string, refundId: string) => {
         buyerId: new mongoose.Types.ObjectId(buyerId),
       },
     },
-    {
-      $lookup: {
-        from: "orders",
-        localField: "orderId",
-        foreignField: "_id",
-        pipeline: [{ $project: { orderNumber: 1, totalAmount: 1, orderStatus: 1, createdAt: 1 } }],
-        as: "order",
-      },
-    },
-    { $unwind: { path: "$order", preserveNullAndEmptyArrays: true } },
+    ...orderSummaryLookup,
   ]);
 
   if (!refund) {
@@ -125,102 +137,15 @@ const getRefundById = async (buyerId: string, refundId: string) => {
   return refund;
 };
 
-// Retailer-side: list refund claims for their orders
-const getRetailerRefundClaims = async (retailerId: string, query: Record<string, any>) => {
-  const limit = Number(query.limit) || 10;
-  const page = Number(query.page) || 1;
-  const skip = (page - 1) * limit;
-
-  const matchStage: Record<string, any> = { retailerId: new mongoose.Types.ObjectId(retailerId) };
-  if (query.status) matchStage.status = query.status;
-
-  const pipeline: mongoose.PipelineStage[] = [
-    { $match: matchStage },
-    { $sort: { createdAt: -1 } },
-    {
-      $facet: {
-        data: [
-          { $skip: skip },
-          { $limit: limit },
-          {
-            $lookup: {
-              from: "orders",
-              localField: "orderId",
-              foreignField: "_id",
-              pipeline: [{ $project: { orderNumber: 1, totalAmount: 1, orderStatus: 1 } }],
-              as: "order",
-            },
-          },
-          { $unwind: { path: "$order", preserveNullAndEmptyArrays: true } },
-          {
-            $lookup: {
-              from: "buyers",
-              localField: "buyerId",
-              foreignField: "_id",
-              pipeline: [{ $project: { name: 1, email: 1, phone: 1, image: 1 } }],
-              as: "buyer",
-            },
-          },
-          { $unwind: { path: "$buyer", preserveNullAndEmptyArrays: true } },
-        ],
-        total: [{ $count: "count" }],
-      },
-    },
-  ];
-
-  const [result] = await RefundRequestModel.aggregate(pipeline);
-  const total = result?.total?.[0]?.count ?? 0;
-
-  return { meta: { page, limit, total }, data: result?.data ?? [] };
-};
-
-const approveRefundClaim = async (retailerId: string, refundId: string, payload: any) => {
-  const refund = await RefundRequestModel.findOne({
-    _id: new mongoose.Types.ObjectId(refundId),
-    retailerId: new mongoose.Types.ObjectId(retailerId),
-    status: "Pending",
-  });
-
-  if (!refund) {
-    throw new AppError(StatusCodes.NOT_FOUND, "Refund claim not found or already resolved.");
-  }
-
-  refund.status = "Approved";
-  refund.approvedAmount = payload.approvedAmount ?? refund.requestedAmount ?? 0;
-  refund.retailerNote = payload.retailerNote || "";
-  refund.resolvedAt = new Date();
-  await refund.save();
-
-  return refund;
-};
-
-const rejectRefundClaim = async (retailerId: string, refundId: string, payload: any) => {
-  const refund = await RefundRequestModel.findOne({
-    _id: new mongoose.Types.ObjectId(refundId),
-    retailerId: new mongoose.Types.ObjectId(retailerId),
-    status: "Pending",
-  });
-
-  if (!refund) {
-    throw new AppError(StatusCodes.NOT_FOUND, "Refund claim not found or already resolved.");
-  }
-
-  refund.status = "Rejected";
-  refund.retailerNote = payload.retailerNote || "";
-  refund.resolvedAt = new Date();
-  await refund.save();
-
-  return refund;
-};
-
 const RefundServices = {
   getEligibility,
   createRefundRequest,
   getMyRefundRequests,
   getRefundById,
-  getRetailerRefundClaims,
-  approveRefundClaim,
-  rejectRefundClaim,
+  getRetailerRefundClaims: RefundClaimSubService.getClaims.bind(RefundClaimSubService),
+  getRetailerRefundClaimById: RefundClaimSubService.getClaimById.bind(RefundClaimSubService),
+  approveRefundClaim: RefundClaimSubService.approveClaim.bind(RefundClaimSubService),
+  rejectRefundClaim: RefundClaimSubService.rejectClaim.bind(RefundClaimSubService),
 };
 
 export default RefundServices;

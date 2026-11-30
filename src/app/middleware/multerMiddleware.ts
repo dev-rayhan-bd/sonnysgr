@@ -72,6 +72,8 @@ export const uploadAdminImage = createCloudMulter();
 // Report & dispute uploader
 export const uploadReportImage = createCloudMulter();
 
+export const uploadRefundAttachments = createCloudMulter();
+
 // Retailer documents & licenses uploader
 export const uploadRetailerFile = createCloudMulter();
 

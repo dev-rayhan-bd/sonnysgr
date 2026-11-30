@@ -176,6 +176,30 @@ const getRecentlyViewedController = catchAsync(async (req, res) => {
   });
 });
 
+const clearRecentlyViewedController = catchAsync(async (req, res) => {
+  const { user } = req as AuthRequest;
+  const result = await ProductServices.clearRecentlyViewedService(user.profileId);
+
+  sendResponse(res, {
+    statusCode: 200,
+    success: true,
+    message: "Recently viewed list cleared.",
+    data: result,
+  });
+});
+
+const removeRecentlyViewedController = catchAsync(async (req, res) => {
+  const { user } = req as AuthRequest;
+  const result = await ProductServices.removeRecentlyViewedService(user.profileId, req.params.productId as string);
+
+  sendResponse(res, {
+    statusCode: 200,
+    success: true,
+    message: "Product removed from recently viewed.",
+    data: result,
+  });
+});
+
 const getNewArrivalsController = catchAsync(async (req, res) => {
   const result = await ProductServices.getNewArrivalsService(req.query);
 
@@ -207,6 +231,8 @@ const ProductController = {
   assignBarcodeController,
   getRecentlyViewedController,
   getNewArrivalsController,
+  clearRecentlyViewedController,
+  removeRecentlyViewedController,
 };
 
 export default ProductController;

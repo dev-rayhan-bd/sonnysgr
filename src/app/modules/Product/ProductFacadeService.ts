@@ -58,6 +58,14 @@ export class ProductFacadeService {
     return await ProductCatalogSubService.getRecentlyViewed(buyerId, query);
   }
 
+  static async clearRecentlyViewed(buyerId: string) {
+    return await ProductCatalogSubService.clearRecentlyViewed(buyerId);
+  }
+
+  static async removeRecentlyViewed(buyerId: string, productId: string) {
+    return await ProductCatalogSubService.removeRecentlyViewed(buyerId, productId);
+  }
+
   static async getNewArrivals(query: Record<string, unknown>) {
     return await ProductCatalogSubService.getNewArrivals(query);
   }

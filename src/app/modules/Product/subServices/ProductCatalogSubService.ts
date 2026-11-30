@@ -93,6 +93,19 @@ export class ProductCatalogSubService {
     );
   }
 
+  static async clearRecentlyViewed(buyerId: string) {
+    const result = await RecentlyViewedModel.deleteMany({ buyerId: new mongoose.Types.ObjectId(buyerId) });
+    return { deletedCount: result.deletedCount };
+  }
+
+  static async removeRecentlyViewed(buyerId: string, productId: string) {
+    const result = await RecentlyViewedModel.deleteOne({
+      buyerId: new mongoose.Types.ObjectId(buyerId),
+      productId: new mongoose.Types.ObjectId(productId),
+    });
+    return { deletedCount: result.deletedCount };
+  }
+
   static async getRecentlyViewed(buyerId: string, query: Record<string, unknown>) {
     const limit = Number(query.limit) || 20;
 

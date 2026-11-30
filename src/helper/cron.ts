@@ -4,6 +4,7 @@ import OrderFacadeService from "../app/modules/Order/OrderFacadeService";
 import OfferFacadeService from "../app/modules/Offer/OfferFacadeService";
 import { SourcingFacadeService } from "../app/modules/Sourcing/SourcingFacadeService";
 import OrderPaymentFacadeService from "../app/modules/OrderPayment/OrderPaymentFacadeService";
+import DropServices from "../app/modules/Drop/Drop.service";
 
 // -------------------------------
 // SAFE WRAPPER
@@ -71,6 +72,13 @@ export const runCronJobEverydatAtNight = () => {
   cron.schedule("7-59/15 * * * *", async () => {
     await safeRun("Retry Pending Refunds Job", async () => {
       await OrderPaymentFacadeService.retryPendingRefunds();
+    });
+  });
+
+  // 9. Every 5 minutes: send drop reminders whose time has come
+  cron.schedule("4-59/5 * * * *", async () => {
+    await safeRun("Drop Reminder Job", async () => {
+      await DropServices.sendDueDropRemindersService();
     });
   });
 

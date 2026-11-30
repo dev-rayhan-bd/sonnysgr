@@ -3,6 +3,8 @@ import { auth } from "../../middleware/auth";
 import { ENUM_USER_Type } from "../../../utilities/enum";
 import { uploadProductImage } from "../../middleware/multerMiddleware";
 import DropController from "./Drop.controller";
+import DropValidations from "./Drop.validation";
+import validateRequest from "../../middleware/validateRequest";
 
 const DropRouter = express.Router();
 
@@ -43,12 +45,14 @@ DropRouter.get(
 DropRouter.post(
   "/:id/reminder",
   auth([ENUM_USER_Type.BUYER]),
+  validateRequest(DropValidations.setDropReminderValidation),
   DropController.addDropReminderController
 );
 
 DropRouter.delete(
   "/:id/reminder",
   auth([ENUM_USER_Type.BUYER]),
+  validateRequest(DropValidations.removeDropReminderValidation),
   DropController.removeDropReminderController
 );
 

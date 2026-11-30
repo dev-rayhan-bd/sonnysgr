@@ -21,6 +21,8 @@ const scanRestockService = ProductFacadeService.scanRestock;
 const assignBarcodeService = ProductFacadeService.assignBarcode;
 const getRecentlyViewedService = ProductFacadeService.getRecentlyViewed.bind(ProductFacadeService);
 const getNewArrivalsService = ProductFacadeService.getNewArrivals.bind(ProductFacadeService);
+const clearRecentlyViewedService = ProductFacadeService.clearRecentlyViewed.bind(ProductFacadeService);
+const removeRecentlyViewedService = ProductFacadeService.removeRecentlyViewed.bind(ProductFacadeService);
 
 const ProductServices = {
   addProductService,
@@ -40,6 +42,8 @@ const ProductServices = {
   assignBarcodeService,
   getRecentlyViewedService,
   getNewArrivalsService,
+  clearRecentlyViewedService,
+  removeRecentlyViewedService,
 };
 
 export default ProductServices;

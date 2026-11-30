@@ -92,6 +92,19 @@ ProductRouter.get(
     ProductController.getRecentlyViewedController
 );
 
+ProductRouter.delete(
+    "/recently-viewed",
+    auth(["Buyer"]),
+    ProductController.clearRecentlyViewedController
+);
+
+ProductRouter.delete(
+    "/recently-viewed/:productId",
+    auth(["Buyer"]),
+    validateRequest(ProductValidations.removeRecentlyViewedValidation),
+    ProductController.removeRecentlyViewedController
+);
+
 // All users: new arrivals feed (products added in last N days)
 ProductRouter.get(
     "/new-arrivals",
