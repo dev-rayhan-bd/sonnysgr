@@ -163,11 +163,87 @@ const resolveTicket = async (ticketId: string, adminId: string, payload: any) =>
   }
 };
 
+const getMyTickets = async (buyerId: string, query: Record<string, any>) => {
+  const limit = Number(query.limit) || 10;
+  const page = Number(query.page) || 1;
+  const skip = (page - 1) * limit;
+
+  const matchStage: Record<string, any> = { buyerId: new mongoose.Types.ObjectId(buyerId) };
+  if (query.status) matchStage.status = query.status;
+  if (query.category) matchStage.category = query.category;
+
+  const pipeline: mongoose.PipelineStage[] = [
+    { $match: matchStage },
+    { $sort: { createdAt: -1 } },
+    {
+      $facet: {
+        data: [
+          { $skip: skip },
+          { $limit: limit },
+          {
+            $lookup: {
+              from: "orders",
+              localField: "orderId",
+              foreignField: "_id",
+              pipeline: [{ $project: { orderNumber: 1, orderStatus: 1, totalAmount: 1 } }],
+              as: "order",
+            },
+          },
+          { $unwind: { path: "$order", preserveNullAndEmptyArrays: true } },
+          {
+            $project: {
+              category: 1, description: 1, desiredResolution: 1, status: 1,
+              isTimeSensitive: 1, attachments: 1, adminResolutionDetails: 1,
+              resolvedAt: 1, refundAmount: 1, createdAt: 1, updatedAt: 1,
+              order: 1,
+            },
+          },
+        ],
+        total: [{ $count: "count" }],
+      },
+    },
+  ];
+
+  const [result] = await SupportTicketModel.aggregate(pipeline);
+  const total = result?.total?.[0]?.count ?? 0;
+
+  return { meta: { page, limit, total }, data: result?.data ?? [] };
+};
+
+const getTicketById = async (buyerId: string, ticketId: string) => {
+  const [ticket] = await SupportTicketModel.aggregate([
+    {
+      $match: {
+        _id: new mongoose.Types.ObjectId(ticketId),
+        buyerId: new mongoose.Types.ObjectId(buyerId),
+      },
+    },
+    {
+      $lookup: {
+        from: "orders",
+        localField: "orderId",
+        foreignField: "_id",
+        pipeline: [{ $project: { orderNumber: 1, orderStatus: 1, totalAmount: 1, pickupTime: 1 } }],
+        as: "order",
+      },
+    },
+    { $unwind: { path: "$order", preserveNullAndEmptyArrays: true } },
+  ]);
+
+  if (!ticket) {
+    throw new ApiError(404, "Support ticket not found.");
+  }
+
+  return ticket;
+};
+
 const SupportServices = {
   createTicket,
   getPresignedUrlService,
   getTicketsAdmin,
   resolveTicket,
+  getMyTickets,
+  getTicketById,
 };
 
 export default SupportServices;

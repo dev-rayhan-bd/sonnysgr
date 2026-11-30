@@ -73,12 +73,25 @@ const getAudiencePreview = catchAsync(async (req, res) => {
   });
 });
 
+const endPromotionController = catchAsync(async (req, res) => {
+  const { user } = req as AuthRequest;
+  const result = await PromotionServices.endPromotionService(user, req.params.id);
+
+  sendResponse(res, {
+    statusCode: 200,
+    success: true,
+    message: "Campaign ended successfully.",
+    data: result,
+  });
+});
+
 const PromotionController = {
   createNewPromotionController,
   editPromotion,
   getAllPreviousPromotion,
   getBuyerPromotion,
   getAudiencePreview,
+  endPromotionController,
 };
 
 export default PromotionController;

@@ -38,7 +38,7 @@ export class ProductFacadeService {
     return await ProductCatalogSubService.getAllProducts(query);
   }
 
-  static async getProductDetailById(productId: string) {
+  static async getProductDetailById(productId: string, buyerId?: string) {
     const product = await ProductCatalogSubService.getProductDetailById(productId);
 
     // Module 18.2: count the view for the owning store's analytics (non-blocking)
@@ -46,7 +46,20 @@ export class ProductFacadeService {
       AnalyticsFacadeService.recordProductView(product.retailer._id, product._id);
     }
 
+    // Record for buyer's recently-viewed list (non-blocking)
+    if (buyerId) {
+      ProductCatalogSubService.recordProductView(buyerId, productId).catch(() => {});
+    }
+
     return product;
+  }
+
+  static async getRecentlyViewed(buyerId: string, query: Record<string, unknown>) {
+    return await ProductCatalogSubService.getRecentlyViewed(buyerId, query);
+  }
+
+  static async getNewArrivals(query: Record<string, unknown>) {
+    return await ProductCatalogSubService.getNewArrivals(query);
   }
 
   // --- Search & Trending ---

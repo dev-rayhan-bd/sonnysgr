@@ -53,11 +53,56 @@ const getDropController = catchAsync(async (req, res) => {
   });
 });
 
+const getUpcomingDropsController = catchAsync(async (req, res) => {
+  const { user } = req as AuthRequest;
+  const result = await DropServices.getUpcomingDropsService(user.profileId, req.query);
+
+  sendResponse(res, {
+    statusCode: 200,
+    success: true,
+    message: "Upcoming drops retrieved successfully.",
+    meta: {
+      page: result.meta.page,
+      limit: result.meta.limit,
+      total: result.meta.total,
+      totalPage: Math.ceil(result.meta.total / result.meta.limit),
+    },
+    data: result.data,
+  });
+});
+
+const addDropReminderController = catchAsync(async (req, res) => {
+  const { user } = req as AuthRequest;
+  const result = await DropServices.addDropReminderService(user.profileId, req.params.id);
+
+  sendResponse(res, {
+    statusCode: 200,
+    success: true,
+    message: "Drop reminder set.",
+    data: result,
+  });
+});
+
+const removeDropReminderController = catchAsync(async (req, res) => {
+  const { user } = req as AuthRequest;
+  const result = await DropServices.removeDropReminderService(user.profileId, req.params.id);
+
+  sendResponse(res, {
+    statusCode: 200,
+    success: true,
+    message: "Drop reminder removed.",
+    data: result,
+  });
+});
+
 const DropController = {
   createDropController,
   editDropController,
   deleteDropController,
   getDropController,
+  getUpcomingDropsController,
+  addDropReminderController,
+  removeDropReminderController,
 };
 
 export default DropController;

@@ -43,6 +43,19 @@ SupportRouter.get(
   SupportController.getPresignedUrl
 );
 
+// Buyer: list own tickets + get single ticket status
+SupportRouter.get(
+  "/my-tickets",
+  auth(["Buyer"]),
+  SupportController.getMyTickets
+);
+
+SupportRouter.get(
+  "/tickets/:ticketId",
+  auth(["Buyer"]),
+  SupportController.getTicketById
+);
+
 // Admin endpoints
 SupportRouter.get(
   "/admin/tickets",

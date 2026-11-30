@@ -63,6 +63,9 @@ const OrderSchema = new Schema<IOrder>(
     pickupVerificationCode: { type: String, index: true },
 
     pickupTime: { type: Date, required: true },
+    cancelReason: { type: String, default: null },
+    cancelledBy: { type: String, enum: ["Buyer", "Retailer", "System", null], default: null },
+    cancelledAt: { type: Date, default: null },
   },
   { timestamps: true }
 );

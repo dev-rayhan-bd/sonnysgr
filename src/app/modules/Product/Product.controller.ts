@@ -85,8 +85,11 @@ const getTrendingNowAndRecentSearchesController = catchAsync(
 );
 
 const getProductDetailByIdController = catchAsync(async (req, res) => {
+  const { user } = req as AuthRequest;
+  const buyerId = user?.role === "Buyer" ? user.profileId : undefined;
   const result = await ProductServices.getProductDetailsByIdService(
     req.params.id,
+    buyerId,
   );
 
   sendResponse(res, {
@@ -161,6 +164,35 @@ const assignBarcodeController = catchAsync(async (req, res) => {
   });
 });
 
+const getRecentlyViewedController = catchAsync(async (req, res) => {
+  const { user } = req as AuthRequest;
+  const result = await ProductServices.getRecentlyViewedService(user.profileId, req.query);
+
+  sendResponse(res, {
+    statusCode: 200,
+    success: true,
+    message: "Recently viewed products retrieved.",
+    data: result,
+  });
+});
+
+const getNewArrivalsController = catchAsync(async (req, res) => {
+  const result = await ProductServices.getNewArrivalsService(req.query);
+
+  sendResponse(res, {
+    statusCode: 200,
+    success: true,
+    message: "New arrivals retrieved.",
+    meta: {
+      page: result.meta.page,
+      limit: result.meta.limit,
+      total: result.meta.total,
+      totalPage: Math.ceil(result.meta.total / result.meta.limit),
+    },
+    data: result.data,
+  });
+});
+
 const ProductController = {
   addProductController,
   editProductController,
@@ -173,6 +205,8 @@ const ProductController = {
   lookupBarcodeController,
   scanRestockController,
   assignBarcodeController,
+  getRecentlyViewedController,
+  getNewArrivalsController,
 };
 
 export default ProductController;

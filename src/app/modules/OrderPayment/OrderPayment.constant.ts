@@ -79,3 +79,20 @@ export const toCents = (amount: number) => Math.round(amount * 100);
 
 /** Round money to 2 decimals to avoid float drift in sums. */
 export const roundMoney = (amount: number) => Math.round(amount * 100) / 100;
+
+export const PROMO_CODES: Record<string, { percent?: number; fixed?: number }> = {
+  WELCOME10: { percent: 10 },
+  GOSNKR20: { percent: 20 },
+  FREEDROP: { fixed: 15 },
+};
+
+/** Discount for a promo code against a server-priced subtotal; null when the code is unknown. */
+export const resolvePromoDiscount = (rawCode: string, subtotal: number) => {
+  const code = rawCode.trim().toUpperCase();
+  const promo = PROMO_CODES[code];
+  if (!promo) return null;
+  const discountAmount = promo.percent
+    ? roundMoney((subtotal * promo.percent) / 100)
+    : roundMoney(Math.min(promo.fixed ?? 0, subtotal));
+  return { code, discountPercent: promo.percent ?? 0, discountAmount };
+};

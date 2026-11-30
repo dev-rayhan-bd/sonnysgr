@@ -22,6 +22,12 @@ notificationRouter.patch(
   NotificationController.makeAllNotificationSeen
 );
 
+notificationRouter.patch(
+  "/make-unread/:id",
+  authorizeUser,
+  NotificationController.makeNotificationUnread
+);
+
 notificationRouter.delete(
   "/delete-notification/:id",
   authorizeUser,

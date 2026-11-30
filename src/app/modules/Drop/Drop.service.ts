@@ -1,8 +1,9 @@
+import mongoose from "mongoose";
 import ApiError from "../../../error/ApiError";
 import { uploadFilesToCloudUrls } from "../../../helper/cloudStorage";
 import { IJwtPayload } from "../../../interface/jwt.interface";
 import AuthModel from "../auth/auth.model";
-import DropModel from "./Drop.model";
+import DropModel, { DropReminderModel } from "./Drop.model";
 import { IDrop } from "./Drop.interface";
 
 const createDropService = async (
@@ -141,11 +142,104 @@ const getDropService = async (userDetails: IJwtPayload) => {
   return drop;
 };
 
+// --- Buyer-facing drop endpoints ---
+
+const getUpcomingDropsService = async (buyerId: string, query: Record<string, any>) => {
+  const limit = Number(query.limit) || 20;
+  const page = Number(query.page) || 1;
+  const skip = (page - 1) * limit;
+
+  const buyerObjId = new mongoose.Types.ObjectId(buyerId);
+
+  const pipeline: mongoose.PipelineStage[] = [
+    {
+      $match: {
+        approvalStatus: "Approved",
+        "stockAvailablity.staus": { $in: ["upcomming", "live"] },
+      },
+    },
+    { $sort: { realeaseDate: 1 } },
+    {
+      $facet: {
+        data: [
+          { $skip: skip },
+          { $limit: limit },
+          {
+            $lookup: {
+              from: "dropreminders",
+              let: { dropId: "$_id" },
+              pipeline: [
+                {
+                  $match: {
+                    $expr: {
+                      $and: [
+                        { $eq: ["$dropId", "$$dropId"] },
+                        { $eq: ["$buyerId", buyerObjId] },
+                      ],
+                    },
+                  },
+                },
+              ],
+              as: "reminderSet",
+            },
+          },
+          {
+            $lookup: {
+              from: "retailers",
+              localField: "retailerId",
+              foreignField: "_id",
+              pipeline: [{ $project: { storeName: 1, profileImage: 1 } }],
+              as: "retailer",
+            },
+          },
+          { $unwind: { path: "$retailer", preserveNullAndEmptyArrays: true } },
+          {
+            $addFields: { reminderSet: { $gt: [{ $size: "$reminderSet" }, 0] } },
+          },
+        ],
+        total: [{ $count: "count" }],
+      },
+    },
+  ];
+
+  const [result] = await DropModel.aggregate(pipeline);
+  const total = result?.total?.[0]?.count ?? 0;
+
+  return { meta: { page, limit, total }, data: result?.data ?? [] };
+};
+
+const addDropReminderService = async (buyerId: string, dropId: string) => {
+  const drop = await DropModel.findOne({ _id: dropId, approvalStatus: "Approved" }).lean();
+  if (!drop) {
+    throw new ApiError(404, "Drop not found or not approved.");
+  }
+
+  await DropReminderModel.updateOne(
+    { dropId: new mongoose.Types.ObjectId(dropId), buyerId: new mongoose.Types.ObjectId(buyerId) },
+    { $setOnInsert: { dropId, buyerId } },
+    { upsert: true }
+  );
+
+  return { message: "Reminder set." };
+};
+
+const removeDropReminderService = async (buyerId: string, dropId: string) => {
+  await DropReminderModel.deleteOne({
+    dropId: new mongoose.Types.ObjectId(dropId),
+    buyerId: new mongoose.Types.ObjectId(buyerId),
+  });
+
+  return { message: "Reminder removed." };
+};
+
 const DropServices = {
   createDropService,
   editDropService,
   deleteDropService,
   getDropService,
+  getUpcomingDropsService,
+  addDropReminderService,
+  removeDropReminderService,
 };
 
 export default DropServices;

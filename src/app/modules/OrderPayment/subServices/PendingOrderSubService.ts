@@ -15,6 +15,7 @@ import {
 import {
   HOLD_DEPOSIT_RULES,
   ORDER_SHIPPING_CHARGE,
+  resolvePromoDiscount,
   roundMoney,
   STRIPE_MIN_CHARGE_USD,
 } from "../OrderPayment.constant";
@@ -105,7 +106,8 @@ export class PendingOrderSubService {
     buyerId: string,
     items: ICheckoutItemInput[],
     shippingAddress: IShippingAddressInput | undefined,
-    session: mongoose.ClientSession
+    session: mongoose.ClientSession,
+    promoCode?: string
   ) {
     const lines: IPricedLine[] = [];
     for (const item of items) {
@@ -114,7 +116,15 @@ export class PendingOrderSubService {
 
     const subtotal = roundMoney(lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0));
     const shippingCharge = ORDER_SHIPPING_CHARGE;
-    const totalAmount = roundMoney(subtotal + shippingCharge);
+    let appliedDiscount = 0;
+    if (promoCode && promoCode.trim()) {
+      const promo = resolvePromoDiscount(promoCode, subtotal);
+      if (!promo) {
+        throw new AppError(StatusCodes.BAD_REQUEST, `Invalid or expired promo code: ${promoCode.trim().toUpperCase()}`);
+      }
+      appliedDiscount = promo.discountAmount;
+    }
+    const totalAmount = roundMoney(subtotal + shippingCharge - appliedDiscount);
     const buyerObjectId = new mongoose.Types.ObjectId(buyerId);
     const now = new Date();
 
@@ -125,7 +135,7 @@ export class PendingOrderSubService {
           orderNumber: `GS-${shortRef()}`,
           subtotal,
           shippingCharge,
-          discountAmount: 0,
+          discountAmount: appliedDiscount,
           totalAmount,
           totalItems: lines.reduce((sum, l) => sum + l.quantity, 0),
           orderStatus: ENUM_ORDER_STATUS.PENDING_PAYMENT,

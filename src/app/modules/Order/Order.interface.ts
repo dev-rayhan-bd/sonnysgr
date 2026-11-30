@@ -29,6 +29,9 @@ export interface IOrder {
   balancePaymentMethod?: string | null; // how the in-store balance of a hold was paid
   pickupVerificationCode?: string; // 6-digit dropoff/pickup verification code (GS-HOLD-XXXXXX)
   pickupTime: Date;
+  cancelReason?: string | null;
+  cancelledBy?: "Buyer" | "Retailer" | "System" | null;
+  cancelledAt?: Date | null;
   createdAt?: Date;
   updatedAt?: Date;
 }

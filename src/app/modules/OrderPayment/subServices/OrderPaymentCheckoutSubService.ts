@@ -105,14 +105,15 @@ export class OrderPaymentCheckoutSubService {
         buyerId,
         payload.orderItems,
         payload.shippingAddress,
-        session
+        session,
+        payload.promoCode
       );
       const payment = await this.createPaymentRow(
         { orderId: order._id, buyerId, amount: order.totalAmount, paymentType: ORDER_PAYMENT_TYPE.ORDER },
         session
       );
 
-      const checkoutLines: ICheckoutLine[] = lines.map((line) => ({
+      let checkoutLines: ICheckoutLine[] = lines.map((line) => ({
         name: `${line.product.name} — size ${line.size}`,
         description: line.product.brand,
         unitAmountCents: toCents(line.unitPrice),
@@ -120,6 +121,18 @@ export class OrderPaymentCheckoutSubService {
       }));
       if (order.shippingCharge > 0) {
         checkoutLines.push({ name: "Shipping & service", unitAmountCents: toCents(order.shippingCharge), quantity: 1 });
+      }
+      // Stripe charges the sum of its line items; with a discount that must equal order.totalAmount
+      // or the webhook rejects the payment as an amount mismatch.
+      if (order.discountAmount > 0) {
+        checkoutLines = [
+          {
+            name: `Order ${order.orderNumber} (promo applied: -$${order.discountAmount.toFixed(2)})`,
+            description: lines.map((l) => `${l.product.name} x${l.quantity}`).join(", "),
+            unitAmountCents: toCents(order.totalAmount),
+            quantity: 1,
+          },
+        ];
       }
 
       return {

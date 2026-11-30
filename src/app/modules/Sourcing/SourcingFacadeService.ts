@@ -41,6 +41,18 @@ export class SourcingFacadeService {
     return SourcingRequestSubService.respondToRequest(user, requestId, payload);
   }
 
+  static async withdrawSourcingResponse(user: IJwtPayload, requestId: string) {
+    return SourcingRequestSubService.withdrawResponse(user, requestId);
+  }
+
+  static async counterSourcingResponse(
+    user: IJwtPayload,
+    requestId: string,
+    payload: { quotedPrice: number; notes?: string }
+  ) {
+    return SourcingRequestSubService.counterResponse(user, requestId, payload);
+  }
+
   static async expireOverdueSourcingRequests() {
     return SourcingRequestSubService.expireOverdueSourcingRequests();
   }

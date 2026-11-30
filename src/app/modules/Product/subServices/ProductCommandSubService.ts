@@ -53,6 +53,7 @@ export class ProductCommandSubService {
       size: String(v.size),
       stock: Number(v.stock) || 0,
       price: Number(v.price) || Number(payload.price) || 0,
+      costPrice: v.costPrice !== undefined && v.costPrice !== null && v.costPrice !== '' ? Number(v.costPrice) : null,
       reservedStock: 0,
       barcode: barcodes[i],
     }));
@@ -170,6 +171,9 @@ export class ProductCommandSubService {
       const parsed: any[] = typeof raw === 'string' ? JSON.parse(raw) : raw;
       // A size sent without "barcode" keeps the one it already had; send null to remove it
       const previous = new Map((product.variant || []).map((v: any) => [String(v.size), v.barcode ?? null]));
+      const previousCost = new Map<string, number | null>(
+        (product.variant || []).map((v: any) => [String(v.size), v.costPrice ?? null])
+      );
       const barcodes = await ProductBarcodeSubService.assertBarcodesAvailable(
         profileId,
         parsed.map((v) => (v.barcode === undefined ? previous.get(String(v.size)) : v.barcode)),
@@ -180,13 +184,25 @@ export class ProductCommandSubService {
         size: String(v.size),
         stock: Number(v.stock) || 0,
         price: Number(v.price) || updateData.price || product.price,
+        costPrice:
+          v.costPrice !== undefined && v.costPrice !== null && v.costPrice !== ''
+            ? Number(v.costPrice)
+            : previousCost.get(String(v.size)) ?? null,
         reservedStock: v.reservedStock || 0,
         barcode: barcodes[i],
       }));
     }
 
-    if (payload.colorway) {
-      updateData['sneakerAttributes.colorway'] = payload.colorway;
+    if (payload.type) updateData.type = payload.type;
+
+    if (payload.colorway || payload.condition || payload.sneakerAttributes) {
+      const attrs = payload.sneakerAttributes || {};
+      if (payload.colorway || attrs.colorway) {
+        updateData['sneakerAttributes.colorway'] = payload.colorway || attrs.colorway;
+      }
+      if (payload.condition || attrs.condition) {
+        updateData['sneakerAttributes.condition'] = payload.condition || attrs.condition;
+      }
     }
 
     const updated = await ProductModel.findByIdAndUpdate(

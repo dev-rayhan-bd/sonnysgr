@@ -53,6 +53,7 @@ ProductRouter.get(
 
 ProductRouter.get(
     "/get-product-detail/:id",
+    auth([], false),
     ProductController.getProductDetailByIdController
 );
 
@@ -82,6 +83,20 @@ ProductRouter.delete(
     "/delete-recent-search/:id",
     authorizeUser,
     ProductController.deleteRecentSearchController
+);
+
+// Buyer: recently viewed products (auto-recorded on product detail fetch)
+ProductRouter.get(
+    "/recently-viewed",
+    auth(["Buyer"]),
+    ProductController.getRecentlyViewedController
+);
+
+// All users: new arrivals feed (products added in last N days)
+ProductRouter.get(
+    "/new-arrivals",
+    authorizeUser,
+    ProductController.getNewArrivalsController
 );
 
 export default ProductRouter;

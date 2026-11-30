@@ -184,7 +184,14 @@ export class RetailerOrderFulfillmentSubService {
       if (isLastItem) {
         await OrderModel.updateOne(
           { _id: previous.orderId },
-          { $set: { orderStatus: ENUM_ORDER_STATUS.CANCELLED } },
+          {
+            $set: {
+              orderStatus: ENUM_ORDER_STATUS.CANCELLED,
+              cancelReason: reason,
+              cancelledBy: "Retailer",
+              cancelledAt: new Date(),
+            },
+          },
           { session }
         );
       }

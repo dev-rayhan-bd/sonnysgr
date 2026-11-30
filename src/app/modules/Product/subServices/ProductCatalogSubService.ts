@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import AppError from '../../../errors/AppError';
 import { StatusCodes } from 'http-status-codes';
-import { ProductModel } from '../Product.model';
+import { ProductModel, RecentlyViewedModel } from '../Product.model';
 import QueryBuilder from '../../../builder/QueryBuilder';
 
 /**
@@ -83,6 +83,87 @@ export class ProductCatalogSubService {
     }
 
     return result[0];
+  }
+
+  static async recordProductView(buyerId: string, productId: string) {
+    await RecentlyViewedModel.updateOne(
+      { buyerId: new mongoose.Types.ObjectId(buyerId), productId: new mongoose.Types.ObjectId(productId) },
+      { $set: { viewedAt: new Date() } },
+      { upsert: true }
+    );
+  }
+
+  static async getRecentlyViewed(buyerId: string, query: Record<string, unknown>) {
+    const limit = Number(query.limit) || 20;
+
+    const result = await RecentlyViewedModel.aggregate([
+      { $match: { buyerId: new mongoose.Types.ObjectId(buyerId) } },
+      { $sort: { viewedAt: -1 } },
+      { $limit: limit },
+      {
+        $lookup: {
+          from: 'products',
+          localField: 'productId',
+          foreignField: '_id',
+          pipeline: [
+            {
+              $lookup: {
+                from: 'retailers',
+                localField: 'retailerId',
+                foreignField: '_id',
+                pipeline: [{ $project: { storeName: 1, profileImage: 1, address: 1 } }],
+                as: 'retailer',
+              },
+            },
+            { $unwind: { path: '$retailer', preserveNullAndEmptyArrays: true } },
+            { $project: { name: 1, type: 1, brand: 1, price: 1, images: 1, availability: 1, sneakerAttributes: 1, retailer: 1 } },
+          ],
+          as: 'product',
+        },
+      },
+      { $unwind: { path: '$product', preserveNullAndEmptyArrays: true } },
+      { $replaceRoot: { newRoot: { $mergeObjects: ['$product', { viewedAt: '$viewedAt' }] } } },
+    ]);
+
+    return result;
+  }
+
+  static async getNewArrivals(query: Record<string, unknown>) {
+    const limit = Number(query.limit) || 20;
+    const page = Number(query.page) || 1;
+    const skip = (page - 1) * limit;
+    const days = Number(query.days) || 30;
+    const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+
+    const pipeline: mongoose.PipelineStage[] = [
+      { $match: { availability: 'Active', createdAt: { $gte: since } } },
+      { $sort: { createdAt: -1 } },
+      {
+        $facet: {
+          data: [
+            { $skip: skip },
+            { $limit: limit },
+            {
+              $lookup: {
+                from: 'retailers',
+                localField: 'retailerId',
+                foreignField: '_id',
+                pipeline: [{ $project: { storeName: 1, profileImage: 1, address: 1 } }],
+                as: 'retailer',
+              },
+            },
+            { $unwind: { path: '$retailer', preserveNullAndEmptyArrays: true } },
+            { $project: { name: 1, type: 1, brand: 1, price: 1, images: 1, availability: 1, sneakerAttributes: 1, createdAt: 1, retailer: 1 } },
+          ],
+          total: [{ $count: 'count' }],
+        },
+      },
+    ];
+
+    const [result] = await ProductModel.aggregate(pipeline);
+    const total = result?.total?.[0]?.count ?? 0;
+
+    return { meta: { page, limit, total }, data: result?.data ?? [] };
   }
 }
 

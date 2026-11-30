@@ -7,6 +7,7 @@ import CartModel from "../Cart.model";
 import { TCheckoutCartPayload } from "../Cart.interface";
 import OrderPaymentFacadeService from "../../OrderPayment/OrderPaymentFacadeService";
 import { IPlaceOrderPayload } from "../../OrderPayment/OrderPayment.interface";
+import { resolvePromoDiscount, roundMoney } from "../../OrderPayment/OrderPayment.constant";
 
 /**
  * Sub-Service dedicated to Promo Application & Multi-Vendor Cart Checkout
@@ -39,27 +40,14 @@ export class CartCheckoutSubService {
       throw new AppError(StatusCodes.BAD_REQUEST, "Your cart is empty.");
     }
 
-    const subtotal = cartItems.reduce((sum, item) => sum + item.totalPrice, 0);
+    const subtotal = roundMoney(cartItems.reduce((sum, item) => sum + item.totalPrice, 0));
 
-    // Calculate discount based on recognized campaign promo codes
-    let discountPercent = 0;
-    let fixedDiscount = 0;
-
-    if (code === "WELCOME10") {
-      discountPercent = 10;
-    } else if (code === "GOSNKR20") {
-      discountPercent = 20;
-    } else if (code === "FREEDROP") {
-      fixedDiscount = 15;
-    } else {
+    const promo = resolvePromoDiscount(code, subtotal);
+    if (!promo) {
       throw new AppError(StatusCodes.BAD_REQUEST, `Invalid or expired promo code: ${code}`);
     }
-
-    const discountAmount = discountPercent > 0
-      ? Math.round((subtotal * discountPercent) / 100 * 100) / 100
-      : Math.min(fixedDiscount, subtotal);
-
-    const discountedTotal = Math.max(0, subtotal - discountAmount);
+    const { discountPercent, discountAmount } = promo;
+    const discountedTotal = roundMoney(Math.max(0, subtotal - discountAmount));
 
     return {
       promoCode: code,
@@ -79,13 +67,6 @@ export class CartCheckoutSubService {
   static async checkoutCart(userDetails: IJwtPayload, payload: TCheckoutCartPayload) {
     const { profileId } = userDetails;
 
-    if (payload.promoCode && payload.promoCode.trim()) {
-      throw new AppError(
-        StatusCodes.BAD_REQUEST,
-        "Promo codes can't be applied at checkout yet. Remove the code to continue."
-      );
-    }
-
     const cartItems = await CartModel.find({ buyerId: profileId, status: ENUM_CART_STATUS.ACTIVE })
       .select("productId selectedSize quantity")
       .lean<{ productId: mongoose.Types.ObjectId; selectedSize: string | number; quantity: number }[]>();
@@ -98,7 +79,6 @@ export class CartCheckoutSubService {
       payload.fulfillmentType !== "STORE_PICKUP" && !!address?.name && !!address?.phone && !!address?.address;
 
     return await OrderPaymentFacadeService.placeOrder(profileId, {
-      // No complete address (or store pickup) -> in-store pickup order
       shippingAddress: (hasAddress
         ? { name: address!.name!, phone: address!.phone!, address: address!.address! }
         : undefined) as IPlaceOrderPayload["shippingAddress"],
@@ -107,6 +87,7 @@ export class CartCheckoutSubService {
         selectedSize: c.selectedSize,
         quantity: c.quantity,
       })),
+      promoCode: payload.promoCode?.trim() || undefined,
       successUrl: payload.successUrl,
       cancelUrl: payload.cancelUrl,
     });

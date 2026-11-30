@@ -111,6 +111,30 @@ const respondToSourcingRequestController = catchAsync(async (req: Request, res: 
   });
 });
 
+const withdrawSourcingResponseController = catchAsync(async (req: Request, res: Response) => {
+  const user = (req as any).user as IJwtPayload;
+  const result = await SourcingFacadeService.withdrawSourcingResponse(user, req.params.id as string);
+
+  sendResponse(res, {
+    statusCode: StatusCodes.OK,
+    success: true,
+    message: result.message,
+    data: null,
+  });
+});
+
+const counterSourcingResponseController = catchAsync(async (req: Request, res: Response) => {
+  const user = (req as any).user as IJwtPayload;
+  const result = await SourcingFacadeService.counterSourcingResponse(user, req.params.id as string, req.body);
+
+  sendResponse(res, {
+    statusCode: StatusCodes.OK,
+    success: true,
+    message: result.message,
+    data: null,
+  });
+});
+
 const SourcingController = {
   toggleTrustResellerController,
   getAllActiveResellersController,
@@ -120,6 +144,8 @@ const SourcingController = {
   getBuyerSourcingRequestsController,
   getCommunityDemandFeedController,
   respondToSourcingRequestController,
+  withdrawSourcingResponseController,
+  counterSourcingResponseController,
 };
 
 export default SourcingController;

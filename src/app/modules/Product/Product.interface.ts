@@ -15,6 +15,7 @@ export interface IProduct {
     size: string,
     stock: number,
     price: number,
+    costPrice?: number | null,
     reservedStock?: number,
     barcode?: string | null
   }[];

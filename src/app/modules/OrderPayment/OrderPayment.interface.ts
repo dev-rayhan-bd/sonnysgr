@@ -69,6 +69,7 @@ export interface ICheckoutRedirects {
 export interface IPlaceOrderPayload extends ICheckoutRedirects {
   shippingAddress: IShippingAddressInput;
   orderItems: ICheckoutItemInput[];
+  promoCode?: string;
 }
 
 export interface IBuyNowPayload extends ICheckoutRedirects {

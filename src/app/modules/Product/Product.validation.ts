@@ -33,6 +33,7 @@ const ProductVariantSchema = z.object({
   sku: z.string().min(1).optional(),
   barcode: barcodeField.optional(),
   price: z.number().positive().optional(),
+  costPrice: z.number().nonnegative().optional(),
   stock: z.number().int().min(1),
 });
 

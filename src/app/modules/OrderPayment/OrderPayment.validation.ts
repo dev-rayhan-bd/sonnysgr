@@ -37,6 +37,7 @@ const placeOrderValidationSchema = z.object({
       )
       .min(1, "At least one item is required in the order.")
       .max(50, "Too many items in one order."),
+    promoCode: z.string().trim().optional(),
     ...checkoutRedirectSchema,
   }),
 });

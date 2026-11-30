@@ -42,11 +42,22 @@ const respondToSourcingRequestValidation = z.object({
   }),
 });
 
+const counterResponseValidation = z.object({
+  params: z.object({
+    id: z.string().min(24, "Valid 24-character Sourcing Request ID required"),
+  }),
+  body: z.object({
+    quotedPrice: z.number().positive("Quoted price must be positive"),
+    notes: z.string().optional(),
+  }),
+});
+
 const SourcingValidations = {
   toggleTrustValidation,
   createSourcingRequestValidation,
   communityDemandQueryValidation,
   respondToSourcingRequestValidation,
+  counterResponseValidation,
 };
 
 export default SourcingValidations;

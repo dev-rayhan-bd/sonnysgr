@@ -21,12 +21,13 @@ export class RetailerProfileSubService {
     payload: Record<string, any>
   ): Promise<IRetailer> {
     const { profileId, authId } = userDetails;
-    const { name, details, phone, website, address, latitude, longitude } = payload;
 
     const profile: any = await RetailerModel.findById(profileId).lean();
     if (!profile) {
       throw new AppError(StatusCodes.NOT_FOUND, 'Retailer not found to update.');
     }
+
+    const { name, details, phone, website, address, latitude, longitude, socialLink, operationHour } = payload;
 
     const updateData: Record<string, any> = {};
     if (name) updateData.name = name;
@@ -34,6 +35,31 @@ export class RetailerProfileSubService {
     if (phone) updateData.phone = phone;
     if (website !== undefined) updateData.website = website;
     if (address !== undefined) updateData.address = address;
+
+    // Social links (instagram, twitter, tiktok, etc.)
+    if (socialLink && typeof socialLink === 'object') {
+      updateData.socialLink = socialLink;
+    } else if (typeof socialLink === 'string') {
+      try { updateData.socialLink = JSON.parse(socialLink); } catch {}
+    }
+
+    // Per-day open/close time updates (array: [{day, openTime, closeTime, isOpen}])
+    if (operationHour) {
+      const hours = typeof operationHour === 'string' ? JSON.parse(operationHour) : operationHour;
+      if (Array.isArray(hours)) {
+        const current = profile.operationHour ?? [];
+        const map = new Map(current.map((h: any) => [h.day, h]));
+        for (const h of hours) {
+          if (!h.day) continue;
+          const existing: any = map.get(h.day) || { day: h.day };
+          if (h.openTime !== undefined) existing.openTime = h.openTime;
+          if (h.closeTime !== undefined) existing.closeTime = h.closeTime;
+          if (h.isOpen !== undefined) existing.isOpen = h.isOpen;
+          map.set(h.day, existing);
+        }
+        updateData.operationHour = Array.from(map.values());
+      }
+    }
 
     // Upload Profile Image to Cloud Storage (Cloudinary/S3)
     if (profileImage && profileImage.buffer) {

@@ -70,4 +70,19 @@ SourcingRouter.get(
   SourcingController.getBuyerSourcingRequestsController
 );
 
+// Retailer withdraws their response from a sourcing request
+SourcingRouter.delete(
+  "/withdraw/:id",
+  auth(["Retailer"]),
+  SourcingController.withdrawSourcingResponseController
+);
+
+// Retailer updates their counter-offer on an existing response
+SourcingRouter.patch(
+  "/counter/:id",
+  auth(["Retailer"]),
+  validateRequest(SourcingValidations.counterResponseValidation),
+  SourcingController.counterSourcingResponseController
+);
+
 export default SourcingRouter;

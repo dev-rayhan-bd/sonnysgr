@@ -151,6 +151,7 @@ export const ENUM_PROMOTION_STATUS = {
   ACTIVE: "Active",
   EXPIRED: "Expired",
   FAILED: "Failed",
+  ENDED: "Ended",
 };
 
 export const ENUM_PAIR_REQUEST_STATUS = {

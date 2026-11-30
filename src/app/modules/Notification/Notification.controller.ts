@@ -84,12 +84,24 @@ const makeAdminNotificationSeen = catchAsync(async (req, res) => {
   });
 });
 
+const makeNotificationUnread = catchAsync(async (req, res) => {
+  const result = await NotificationServices.makeNotificationUnread(req.params.id);
+
+  sendResponse(res, {
+    statusCode: 200,
+    success: true,
+    message: "Notification marked as unread.",
+    data: result,
+  });
+});
+
 const NotificationController = {
   getAllNotification,
   deleteNotification,
   getAllAdminNotification,
   deleteAdminNotification,
   makeNotificationSeen,
+  makeNotificationUnread,
   makeAllNotificationSeen,
   makeAdminNotificationSeen,
 };

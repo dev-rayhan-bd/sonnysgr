@@ -27,6 +27,7 @@ import SubscriptionPaymentRouter from "../modules/SubscriptionPayment/Subscripti
 import LockerRouter from "../modules/Locker/Locker.routes";
 import OfferRouter from "../modules/Offer/Offer.routes";
 import AnalyticsRouter from "../modules/Analytics/Analytics.routes";
+import RefundRouter from "../modules/Refund/Refund.routes";
 
 const router = Router();
 
@@ -59,6 +60,7 @@ const moduleRoutes = [
   { path: "/locker", router: LockerRouter },
   { path: "/offers", router: OfferRouter },
   { path: "/analytics", router: AnalyticsRouter },
+  { path: "/refund", router: RefundRouter },
 ];
 
 moduleRoutes.forEach((route) => router.use(route.path, route.router));

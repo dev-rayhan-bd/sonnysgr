@@ -170,7 +170,14 @@ export class BuyerOrderSubService {
       // Compare-and-set so a double tap or a concurrent store action cannot cancel twice
       const claimed = await OrderModel.updateOne(
         { _id: order._id, orderStatus: order.orderStatus },
-        { $set: { orderStatus: ENUM_ORDER_STATUS.CANCELLED } },
+        {
+          $set: {
+            orderStatus: ENUM_ORDER_STATUS.CANCELLED,
+            cancelReason: reason || null,
+            cancelledBy: "Buyer",
+            cancelledAt: new Date(),
+          },
+        },
         { session }
       );
       if (!claimed.modifiedCount) {

@@ -23,6 +23,7 @@ const ProductSchema = new Schema<IProduct>({
       size: { type: String, required: true },
       stock: { type: Number, required: true },
       price: { type: Number, required: true },
+      costPrice: { type: Number, default: null },
       reservedStock: { type: Number, default: 0 },
       // UPC / EAN printed on the box; one per size, unique within a store
       barcode: { type: String, default: null, trim: true, uppercase: true },
@@ -163,16 +164,30 @@ const RecentSearchSchema = new Schema<IRecentSearch>(
 );
 
 
+// Tracks the last N products a buyer has viewed
+const RecentlyViewedSchema = new Schema(
+  {
+    buyerId: { type: Schema.Types.ObjectId, ref: "Buyer", required: true, index: true },
+    productId: { type: Schema.Types.ObjectId, ref: "Product", required: true },
+    viewedAt: { type: Date, default: Date.now, index: true },
+  },
+  { timestamps: false }
+);
+RecentlyViewedSchema.index({ buyerId: 1, productId: 1 }, { unique: true });
+
 const ProductModel = models.Product || model<IProduct>("Product", ProductSchema);
 
 const ProductVariantModel = models.ProductVariant || model<IProductVariant>("ProductVariant", ProductVariantSchema);
 
 const RecentSearchModel = models.RecentSearch || model<IRecentSearch>("RecentSearch", RecentSearchSchema);
 
+const RecentlyViewedModel = models.RecentlyViewed || model("RecentlyViewed", RecentlyViewedSchema);
+
 export {
   ProductModel,
   ProductVariantModel,
-  RecentSearchModel
+  RecentSearchModel,
+  RecentlyViewedModel,
 };
 
 // export  ProductModel;

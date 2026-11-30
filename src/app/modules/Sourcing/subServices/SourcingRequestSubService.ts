@@ -258,6 +258,75 @@ export class SourcingRequestSubService {
   }
 
   /**
+   * Retailer withdraws their response from a sourcing request
+   */
+  static async withdrawResponse(user: IJwtPayload, requestId: string) {
+    const retailerObjectId = new Types.ObjectId(user.profileId);
+    const request = await SourcingRequestModel.findById(requestId);
+    if (!request) {
+      throw new AppError(StatusCodes.NOT_FOUND, "Sourcing request not found");
+    }
+
+    const hasResponse = request.responses.some(
+      (r: any) => r.retailerId.toString() === user.profileId
+    );
+    if (!hasResponse) {
+      throw new AppError(StatusCodes.NOT_FOUND, "You have not responded to this request");
+    }
+
+    await SourcingRequestModel.findByIdAndUpdate(requestId, {
+      $pull: { responses: { retailerId: retailerObjectId } },
+    });
+
+    // Revert to OPEN if no other responses remain
+    const updated = await SourcingRequestModel.findById(requestId).lean() as any;
+    if (updated && updated.responses.length === 0 && updated.status === "RESPONDED") {
+      await SourcingRequestModel.findByIdAndUpdate(requestId, { $set: { status: "OPEN" } });
+    }
+
+    return { message: "Response withdrawn successfully" };
+  }
+
+  /**
+   * Retailer updates their counter-offer on an existing sourcing response
+   */
+  static async counterResponse(
+    user: IJwtPayload,
+    requestId: string,
+    payload: { quotedPrice: number; notes?: string }
+  ) {
+    const retailerObjectId = new Types.ObjectId(user.profileId);
+    const request = await SourcingRequestModel.findById(requestId);
+    if (!request) {
+      throw new AppError(StatusCodes.NOT_FOUND, "Sourcing request not found");
+    }
+
+    if (request.status === "FULFILLED" || request.status === "CANCELLED") {
+      throw new AppError(StatusCodes.BAD_REQUEST, `Cannot update response on a ${request.status} request`);
+    }
+
+    const responseIndex = request.responses.findIndex(
+      (r: any) => r.retailerId.toString() === user.profileId
+    );
+    if (responseIndex === -1) {
+      throw new AppError(StatusCodes.NOT_FOUND, "You have not responded to this request yet");
+    }
+
+    await SourcingRequestModel.updateOne(
+      { _id: requestId, "responses.retailerId": retailerObjectId },
+      {
+        $set: {
+          "responses.$.quotedPrice": payload.quotedPrice,
+          "responses.$.notes": payload.notes ?? request.responses[responseIndex].notes,
+          "responses.$.respondedAt": new Date(),
+        },
+      }
+    );
+
+    return { message: "Counter offer updated successfully" };
+  }
+
+  /**
    * Scan open/responded sourcing requests past their expiresAt date and mark them EXPIRED (Module 20.5)
    */
   static async expireOverdueSourcingRequests() {

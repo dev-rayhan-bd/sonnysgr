@@ -15,13 +15,14 @@ const getAllNotificationService = async (
   limit = parseInt(limit as any) || 10;
   const skip = ((page as number) - 1) * (limit as number);
 
-  const [notifications, totalNotifications] = await Promise.all([
+  const [notifications, totalNotifications, unreadCount] = await Promise.all([
     NotificationModel.find({ toId: profileId })
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit as number)
       .lean(),
     NotificationModel.countDocuments({ toId: profileId }),
+    NotificationModel.countDocuments({ toId: profileId, isSeen: false }),
   ]);
 
   const totalPage = Math.ceil(totalNotifications / (limit as number));
@@ -34,9 +35,11 @@ const getAllNotificationService = async (
       total: totalNotifications,
       totalPage,
       hasNextPage,
+      unreadCount,
     },
     notifications,
     notificationCount: notifications.length,
+    unreadCount,
   };
 };
 
@@ -122,12 +125,36 @@ const makeAdminNotificationSeen = async (id: string) => {
   return updatedNotification;
 };
 
+const makeNotificationUnread = async (id: string) => {
+  const updated = await NotificationModel.findByIdAndUpdate(
+    id,
+    { $set: { isSeen: false } },
+    { new: true }
+  );
+
+  if (!updated) {
+    throw new ApiError(404, "Notification not found.");
+  }
+
+  try {
+    const io = getIO();
+    const unreadNotificationCount = await NotificationModel.countDocuments({
+      toId: updated.toId,
+      isSeen: false,
+    });
+    io.to(updated.toId.toString()).emit("notification_badge_count", { unreadNotificationCount });
+  } catch (_) {}
+
+  return updated;
+};
+
 const NotificationServices = {
   getAllNotificationService,
   getAllAdminNotificationService,
   deleteAdminNotification,
   deleteNotification,
   makeNotificationSeen,
+  makeNotificationUnread,
   makeAllNotificationSeen,
   makeAdminNotificationSeen,
 };

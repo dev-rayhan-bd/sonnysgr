@@ -19,6 +19,8 @@ const toggleAvailability = ProductFacadeService.toggleAvailability;
 const lookupBarcodeService = ProductFacadeService.lookupBarcode;
 const scanRestockService = ProductFacadeService.scanRestock;
 const assignBarcodeService = ProductFacadeService.assignBarcode;
+const getRecentlyViewedService = ProductFacadeService.getRecentlyViewed.bind(ProductFacadeService);
+const getNewArrivalsService = ProductFacadeService.getNewArrivals.bind(ProductFacadeService);
 
 const ProductServices = {
   addProductService,
@@ -36,6 +38,8 @@ const ProductServices = {
   lookupBarcodeService,
   scanRestockService,
   assignBarcodeService,
+  getRecentlyViewedService,
+  getNewArrivalsService,
 };
 
 export default ProductServices;

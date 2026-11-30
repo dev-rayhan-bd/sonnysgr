@@ -32,4 +32,24 @@ DropRouter.get(
   DropController.getDropController
 );
 
+// Buyer: upcoming drops feed with reminder state
+DropRouter.get(
+  "/upcoming",
+  auth([ENUM_USER_Type.BUYER]),
+  DropController.getUpcomingDropsController
+);
+
+// Buyer: set / remove a reminder for a drop
+DropRouter.post(
+  "/:id/reminder",
+  auth([ENUM_USER_Type.BUYER]),
+  DropController.addDropReminderController
+);
+
+DropRouter.delete(
+  "/:id/reminder",
+  auth([ENUM_USER_Type.BUYER]),
+  DropController.removeDropReminderController
+);
+
 export default DropRouter;

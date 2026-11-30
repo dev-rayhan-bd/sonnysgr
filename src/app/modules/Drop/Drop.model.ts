@@ -39,4 +39,15 @@ const DropSchema = new Schema<IDrop>(
 
 const DropModel = models.Drop || model<IDrop>("Drop", DropSchema);
 
+// Stores buyer reminder subscriptions for drops
+const DropReminderSchema = new Schema(
+  {
+    dropId: { type: Schema.Types.ObjectId, ref: "Drop", required: true, index: true },
+    buyerId: { type: Schema.Types.ObjectId, ref: "Buyer", required: true, index: true },
+  },
+  { timestamps: true }
+);
+DropReminderSchema.index({ dropId: 1, buyerId: 1 }, { unique: true });
+export const DropReminderModel = models.DropReminder || model("DropReminder", DropReminderSchema);
+
 export default DropModel;

@@ -38,6 +38,13 @@ PromotionRouter.get(
   PromotionController.getAudiencePreview
 );
 
+// Retailer ends an active campaign before its scheduled expiry
+PromotionRouter.patch(
+  "/end-promotion/:id",
+  auth(["Retailer"]),
+  PromotionController.endPromotionController
+);
+
 // Buyer gets hyper-local drops feed
 PromotionRouter.get(
   "/get-buyer-promotion",

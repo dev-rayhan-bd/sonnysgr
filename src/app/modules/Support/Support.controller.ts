@@ -70,11 +70,43 @@ const resolveTicket = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
+const getMyTickets = catchAsync(async (req: Request, res: Response) => {
+  const { user } = req as AuthRequest;
+  const result = await SupportServices.getMyTickets(user.profileId, req.query);
+
+  sendResponse(res, {
+    statusCode: 200,
+    success: true,
+    message: "Support tickets fetched successfully.",
+    meta: {
+      page: result.meta.page,
+      limit: result.meta.limit,
+      total: result.meta.total,
+      totalPage: Math.ceil(result.meta.total / result.meta.limit),
+    },
+    data: result.data,
+  });
+});
+
+const getTicketById = catchAsync(async (req: Request, res: Response) => {
+  const { user } = req as AuthRequest;
+  const result = await SupportServices.getTicketById(user.profileId, req.params.ticketId as string);
+
+  sendResponse(res, {
+    statusCode: 200,
+    success: true,
+    message: "Support ticket fetched successfully.",
+    data: result,
+  });
+});
+
 const SupportController = {
   createTicket,
   getPresignedUrl,
   getTicketsAdmin,
   resolveTicket,
+  getMyTickets,
+  getTicketById,
 };
 
 export default SupportController;

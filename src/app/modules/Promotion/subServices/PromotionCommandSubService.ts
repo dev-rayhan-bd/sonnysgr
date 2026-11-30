@@ -211,4 +211,32 @@ export class PromotionCommandSubService {
 
     return updatedPromotion;
   }
+
+  /**
+   * Manually end an active promotion before its scheduled expiry.
+   * Only the owning retailer can call this, and only while the promotion is Active.
+   */
+  static async endPromotion(userDetails: IJwtPayload, promotionId: string) {
+    const { profileId } = userDetails;
+
+    const promotion = await PromotionModel.findOne({ _id: promotionId, retailerID: profileId }).lean<IPromotion>();
+    if (!promotion) {
+      throw new AppError(StatusCodes.NOT_FOUND, 'Promotion not found or access denied.');
+    }
+
+    if (promotion.status !== ENUM_PROMOTION_STATUS.ACTIVE) {
+      throw new AppError(
+        StatusCodes.BAD_REQUEST,
+        `Only an Active promotion can be ended. Current status: ${promotion.status}.`
+      );
+    }
+
+    const updated = await PromotionModel.findByIdAndUpdate(
+      promotionId,
+      { $set: { status: ENUM_PROMOTION_STATUS.ENDED, isActive: false, expiresAt: new Date() } },
+      { new: true }
+    );
+
+    return updated;
+  }
 }

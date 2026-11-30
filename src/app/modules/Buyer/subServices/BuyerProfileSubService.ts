@@ -51,10 +51,7 @@ export class BuyerProfileSubService {
 
     const buyer = await BuyerModel.findByIdAndUpdate(
       profileId,
-      {
-        $set: { shoeSize: primarySize },
-        $push: { selectedShoeSize: { $each: payload } },
-      },
+      { $set: { shoeSize: primarySize, selectedShoeSize: payload } },
       { new: true }
     );
 
@@ -100,12 +97,23 @@ export class BuyerProfileSubService {
     }
 
     const updateData: any = {};
-    if (payload.name) updateData.name = payload.name;
-    if (payload.phone) updateData.phone = payload.phone;
-    if (payload.bio) updateData.bio = payload.bio;
+    if (payload.name !== undefined) updateData.name = payload.name;
+    // Allow clearing phone, bio, address by sending an empty string
+    if (payload.phone !== undefined) updateData.phone = payload.phone;
+    if (payload.bio !== undefined) updateData.bio = payload.bio;
+    if (payload.address !== undefined) updateData.address = payload.address;
     if (payload.shoeSize) updateData.shoeSize = Number(payload.shoeSize);
-    if (payload.address) updateData.address = payload.address;
     if (payload.discoveryRadius) updateData.discoveryRadius = Number(payload.discoveryRadius);
+
+    // Email change: update Buyer + Auth records
+    if (payload.email && payload.email !== buyer.email) {
+      const existing = await BuyerModel.findOne({ email: payload.email.toLowerCase() }).lean();
+      if (existing) {
+        throw new AppError(StatusCodes.CONFLICT, "Email is already in use by another account.");
+      }
+      updateData.email = payload.email.toLowerCase();
+      await AuthModel.findByIdAndUpdate(authId, { $set: { email: payload.email.toLowerCase() } });
+    }
 
     if (payload.longitude !== undefined && payload.latitude !== undefined) {
       updateData.location = {
@@ -128,7 +136,7 @@ export class BuyerProfileSubService {
       { new: true }
     );
 
-    if (payload.name && authId) {
+    if (payload.name !== undefined && authId) {
       await AuthModel.findByIdAndUpdate(authId, { $set: { name: payload.name } });
     }
 
