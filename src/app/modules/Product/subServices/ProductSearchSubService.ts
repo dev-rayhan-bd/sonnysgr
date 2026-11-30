@@ -47,7 +47,7 @@ export class ProductSearchSubService {
     const page = Number(query.page) || 1;
     const skip = (page - 1) * limit;
 
-    const [products, total] = await Promise.all([
+    const [rawProducts, total] = await Promise.all([
       ProductModel.find(filter)
         .select('name brand price images availability variant styleCode sneakerAttributes')
         .sort({ createdAt: -1 })
@@ -56,6 +56,13 @@ export class ProductSearchSubService {
         .lean(),
       ProductModel.countDocuments(filter),
     ]);
+
+    const products = (rawProducts as any[]).map((p) => ({
+      ...p,
+      variant: Array.isArray(p.variant)
+        ? p.variant.map(({ costPrice: _cp, ...v }: any) => v)
+        : p.variant,
+    }));
 
     return {
       products,

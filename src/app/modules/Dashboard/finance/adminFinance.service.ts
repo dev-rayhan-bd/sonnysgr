@@ -4,7 +4,7 @@ import { OrderModel } from "../../Order/Order.model";
 import BuyerModel from "../../Buyer/Buyer.model";
 import RetailerModel from "../../Retailer/Retailer.model";
 import PayoutModel from "../../Retailer/Payout.model";
-import { SupportTicketModel } from "../../Support/Support.model";
+import RefundRequestModel from "../../Refund/Refund.model";
 import { RetailerFinancialSubService } from "../../Retailer/subServices/RetailerFinancialSubService";
 import { dateRangeMatch, lookupOne } from "../dashboard.shared";
 
@@ -27,32 +27,27 @@ const getTransactions = async (query: TQuery) =>
     .sort()
     .execute([...buyerLookup(), ...orderLookup(), { $project: { gatewayResponse: 0, __v: 0 } }]);
 
-/**
- * Refunds = support tickets that requested a refund and were resolved, or that carry a
- * recorded Stripe refund (refundAmount/refundReference set by the resolve flow).
- */
+/** Refund module requests (Pending / Approved / Rejected). */
 const getRefunds = async (query: TQuery) =>
-  new AggregationBuilder(SupportTicketModel, query, {
-    $or: [{ refundAmount: { $gt: 0 } }, { desiredResolution: { $in: ["Full refund", "Partial refund"] } }],
-    ...dateRangeMatch(query),
-  })
-    .filter({ status: "string" })
-    .search(["description", "refundReference"])
-    .sort()
+  new AggregationBuilder(RefundRequestModel, query, dateRangeMatch(query))
+    .filter({ status: "string", retailerId: "objectId" })
+    .search(["reason", "description"])
+    .sort("-createdAt")
     .execute([
       ...buyerLookup(),
       ...orderLookup(),
+      ...lookupOne(RetailerModel.collection.name, "retailerId", "retailer", { name: 1, image: 1 }),
       {
         $project: {
           buyer: 1,
           order: 1,
-          category: 1,
-          desiredResolution: 1,
+          retailer: 1,
+          reason: 1,
+          description: 1,
+          requestedAmount: 1,
+          approvedAmount: 1,
           status: 1,
-          refundAmount: 1,
-          refundReference: 1,
-          refundedAt: 1,
-          adminResolutionDetails: 1,
+          retailerNote: 1,
           resolvedAt: 1,
           createdAt: 1,
         },

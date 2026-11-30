@@ -19,10 +19,17 @@ export class ProductCatalogSubService {
       .paginate()
       .fields();
 
-    const [products, meta] = await Promise.all([
+    const [rawProducts, meta] = await Promise.all([
       queryBuilder.modelQuery.lean(),
       queryBuilder.countTotal(),
     ]);
+
+    const products = (rawProducts as any[]).map((p) => ({
+      ...p,
+      variant: Array.isArray(p.variant)
+        ? p.variant.map(({ costPrice: _cp, ...v }: any) => v)
+        : p.variant,
+    }));
 
     return { products, meta };
   }
@@ -75,6 +82,7 @@ export class ProductCatalogSubService {
           'retailer.storeSettings': 1,
         },
       },
+      { $unset: 'variant.costPrice' },
     ];
 
     const result = await ProductModel.aggregate(pipeline);

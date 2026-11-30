@@ -3,7 +3,7 @@ import QueryBuilder from "../../../builder/QueryBuilder";
 import AdminModel from "../auth/Admin.model";
 import { IAdmin } from "../auth/Dashboard.interface";
 
-const SAFE_FIELDS = "-password -verificationCode -verificationCodeExpiresAt -__v";
+const SAFE_FIELDS = "-password -passwordHash -isTotpEnabled -totpSecret -verificationCode -verificationCodeExpiresAt -__v";
 
 type TAdminUpdate = Pick<IAdmin, "name" | "phone" | "contact" | "address" | "role" | "permissions">;
 

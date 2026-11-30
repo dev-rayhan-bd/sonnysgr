@@ -12,7 +12,7 @@ const SupportRouter = express.Router();
 // User endpoints (Mobile app)
 SupportRouter.post(
   "/tickets",
-  auth(["Buyer"]),
+  auth(["Buyer", "Reseller", "Retailer"]),
   uploadProfile.any(), // Parses multipart/form-data text fields and files into req.body/req.files
   async (req, res, next) => {
     // Transform isTimeSensitive to boolean if sent as string from form-data
@@ -37,16 +37,16 @@ SupportRouter.post(
   SupportController.createTicket
 );
 
-// Buyer: list own tickets + get single ticket status
+// User: list own tickets + get single ticket status
 SupportRouter.get(
   "/my-tickets",
-  auth(["Buyer"]),
+  auth(["Buyer", "Reseller", "Retailer"]),
   SupportController.getMyTickets
 );
 
 SupportRouter.get(
   "/tickets/:ticketId",
-  auth(["Buyer"]),
+  auth(["Buyer", "Reseller", "Retailer"]),
   SupportController.getTicketById
 );
 

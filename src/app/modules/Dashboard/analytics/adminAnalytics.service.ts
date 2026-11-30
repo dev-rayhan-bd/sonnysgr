@@ -1,5 +1,6 @@
 import { OrderItemModel, OrderModel } from "../../Order/Order.model";
 import OfferModel from "../../Offer/Offer.model";
+import { PairRequestModel } from "../../Pairs/Pairs.model";
 import RetailerModel from "../../Retailer/Retailer.model";
 import ResellerModel from "../../Reseller/Reseller.model";
 import {
@@ -152,19 +153,18 @@ const getTopStores = async (query: TQuery) =>
     { $project: { _id: 0, retailerId: "$_id", store: 1, revenue: 1, unitsSold: 1, orders: { $size: "$orders" } } },
   ]);
 
-/** Top resellers by completed B2B deal volume. */
+/** Top resellers by accepted/completed pair request volume (B2B deals go through Pairs module). */
 const getTopResellers = async (query: TQuery) =>
-  OfferModel.aggregate([
-    { $match: { offerType: "B2B_RESELLER", status: "Completed", ...dateRangeMatch(query, "updatedAt") } },
+  PairRequestModel.aggregate([
+    { $match: { status: { $in: ["Accepted", "Completed"] }, ...dateRangeMatch(query) } },
     {
       $group: {
-        _id: "$sellerId",
+        _id: "$resellerId",
         deals: { $sum: 1 },
-        dealVolume: { $sum: "$currentOfferAmount" },
-        platformCommission: { $sum: "$platformFeeAmount" },
+        dealVolume: { $sum: { $multiply: ["$askingPrice", { $ifNull: ["$quantity", 1] }] } },
       },
     },
-    { $sort: { dealVolume: -1 } },
+    { $sort: { deals: -1 } },
     { $limit: topLimit(query) },
     ...lookupOne(ResellerModel.collection.name, "_id", "reseller", {
       name: 1,
@@ -173,7 +173,7 @@ const getTopResellers = async (query: TQuery) =>
       trustScore: 1,
       rating: 1,
     }),
-    { $project: { _id: 0, resellerId: "$_id", reseller: 1, deals: 1, dealVolume: 1, platformCommission: 1 } },
+    { $project: { _id: 0, resellerId: "$_id", reseller: 1, deals: 1, dealVolume: 1 } },
   ]);
 
 const AdminAnalyticsService = {

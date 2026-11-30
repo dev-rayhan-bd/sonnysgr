@@ -2,6 +2,8 @@ import mongoose from "mongoose";
 import { StatusCodes } from "http-status-codes";
 import AppError from "../../../errors/AppError";
 import RefundRequestModel from "../Refund.model";
+import notification from "../../../../helper/notification";
+import { ENUM_NOTIFICATION_TYPE } from "../../../../utilities/enum";
 
 const orderLookup: mongoose.PipelineStage.FacetPipelineStage[] = [
   {
@@ -125,6 +127,16 @@ export class RefundClaimSubService {
     refund.retailerNote = payload.retailerNote || "";
     refund.resolvedAt = new Date();
     await refund.save();
+    notification.createNotification({
+      toId: refund.buyerId.toString(),
+      toModel: "Buyer",
+      title: "Your refund request has been approved.",
+      description: `Your refund of $${refund.approvedAmount?.toFixed(2)} has been approved.`,
+      type: ENUM_NOTIFICATION_TYPE.REFUND_APPROVED,
+      referenceId: refund._id,
+      referenceModel: "RefundRequest",
+      metadata: {},
+    }).catch(() => {});
     return refund;
   }
 
@@ -134,6 +146,18 @@ export class RefundClaimSubService {
     refund.retailerNote = payload.retailerNote || "";
     refund.resolvedAt = new Date();
     await refund.save();
+    notification.createNotification({
+      toId: refund.buyerId.toString(),
+      toModel: "Buyer",
+      title: "Your refund request has been rejected.",
+      description: payload.retailerNote
+        ? `Reason: ${payload.retailerNote}`
+        : "Your refund request was reviewed and rejected.",
+      type: ENUM_NOTIFICATION_TYPE.REFUND_REJECTED,
+      referenceId: refund._id,
+      referenceModel: "RefundRequest",
+      metadata: {},
+    }).catch(() => {});
     return refund;
   }
 }

@@ -1,5 +1,6 @@
 import mongoose, { Types } from "mongoose";
 import ResellerModel from "../Reseller.model";
+import AuthModel from "../../auth/auth.model";
 import { IJwtPayload } from "../../../../interface/jwt.interface";
 import AppError from "../../../errors/AppError";
 import { StatusCodes } from "http-status-codes";
@@ -24,7 +25,9 @@ export class ResellerProfileSubService {
    */
   static async getPublicResellerProfile(resellerId: string) {
     const resellerObjectId = new Types.ObjectId(resellerId);
-    const reseller = (await ResellerModel.findById(resellerObjectId).lean()) as any;
+    const reseller = (await ResellerModel.findById(resellerObjectId)
+      .select("-email -phone -authId -payoutSettings -__v")
+      .lean()) as any;
     if (!reseller) {
       throw new AppError(StatusCodes.NOT_FOUND, "Reseller not found");
     }
@@ -33,10 +36,25 @@ export class ResellerProfileSubService {
       throw new AppError(StatusCodes.FORBIDDEN, "This trader profile is set to private");
     }
 
-    // Strip sensitive exact address if approximate location is requested
+    // Approximate location: round coords to 2 decimal places (~1 km precision) instead of exact
+    if (reseller.location?.coordinates) {
+      if (reseller.visibilityControls?.approximateLocation) {
+        reseller.location = {
+          type: "Point",
+          coordinates: reseller.location.coordinates.map((c: number) => Math.round(c * 100) / 100),
+        };
+      } else {
+        // Always omit exact coordinates from public profile regardless of visibility setting
+        delete reseller.location;
+      }
+    }
+
+    // Strip address to city/country when approximateLocation is set
     if (reseller.visibilityControls?.approximateLocation && reseller.address) {
       const parts = reseller.address.split(",");
       reseller.address = parts.length > 1 ? parts.slice(-2).join(",").trim() : "Local Area";
+    } else if (!reseller.visibilityControls?.approximateLocation) {
+      delete reseller.address;
     }
 
     return reseller;
@@ -104,6 +122,13 @@ export class ResellerProfileSubService {
 
     if (!updatedReseller) {
       throw new AppError(StatusCodes.NOT_FOUND, "Reseller profile not found");
+    }
+
+    // Mark profile as complete when name + location are set
+    const hasName = !!(updatedReseller as any).name;
+    const hasLocation = !!(updatedReseller as any).location?.coordinates?.length;
+    if (hasName && hasLocation) {
+      await AuthModel.findByIdAndUpdate(user.authId, { $set: { isProfileCompleted: true } });
     }
 
     return updatedReseller;

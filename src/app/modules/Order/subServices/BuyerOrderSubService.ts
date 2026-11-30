@@ -3,7 +3,8 @@ import { OrderItemModel, OrderModel } from '../Order.model';
 import QueryBuilder from '../../../builder/QueryBuilder';
 import AppError from '../../../errors/AppError';
 import { StatusCodes } from 'http-status-codes';
-import { ENUM_ORDER_ITEM_STATUS, ENUM_ORDER_STATUS } from '../../../../utilities/enum';
+import { ENUM_NOTIFICATION_TYPE, ENUM_ORDER_ITEM_STATUS, ENUM_ORDER_STATUS } from '../../../../utilities/enum';
+import notification from '../../../../helper/notification';
 import { OrderInventorySubService } from './OrderInventorySubService';
 import OrderPaymentFacadeService from '../../OrderPayment/OrderPaymentFacadeService';
 import OrderPaymentModel from '../../OrderPayment/OrderPayment.model';
@@ -212,6 +213,17 @@ export class BuyerOrderSubService {
         console.error('[REFUND] will retry via cron:', err)
       );
     }
+
+    notification.createNotification({
+      toId: outcome.order.buyerId.toString(),
+      toModel: 'Buyer',
+      title: 'Your order has been cancelled.',
+      description: reason ? `Order cancelled. Reason: ${reason}` : 'Your order has been cancelled successfully.',
+      type: ENUM_NOTIFICATION_TYPE.ORDER_CANCELLED,
+      referenceId: outcome.order._id,
+      referenceModel: 'Order',
+      metadata: {},
+    }).catch(() => {});
 
     return {
       orderId: outcome.order._id,

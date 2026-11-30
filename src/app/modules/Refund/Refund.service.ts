@@ -24,6 +24,11 @@ const getEligibility = async (buyerId: string, orderId: string) => {
     return { eligible: false, reason: `Order must be Completed or Cancelled to request a refund. Current status: ${order.orderStatus}.` };
   }
 
+  // A cancelled order that was never paid has nothing to refund
+  if (order.orderStatus === ENUM_ORDER_STATUS.CANCELLED && order.paymentStatus !== "Paid") {
+    return { eligible: false, reason: "This order was cancelled before payment was collected. There is no charge to refund." };
+  }
+
   const cutoff = new Date(Date.now() - REFUND_ELIGIBILITY_DAYS * 24 * 60 * 60 * 1000);
   if (order.updatedAt && order.updatedAt < cutoff) {
     return { eligible: false, reason: `Refund window of ${REFUND_ELIGIBILITY_DAYS} days has expired.` };

@@ -7,6 +7,8 @@ import { PutObjectCommand } from "@aws-sdk/client-s3";
 import OrderPaymentFacadeService from "../OrderPayment/OrderPaymentFacadeService";
 import { REFUND_REASON } from "../OrderPayment/OrderPayment.constant";
 import { notifyAdmins } from "../Dashboard/notifications/adminNotification.service";
+import notification from "../../../helper/notification";
+import { ENUM_NOTIFICATION_TYPE } from "../../../utilities/enum";
 
 const generatePresignedUrl = async (fileName: string, fileType: string) => {
   const bucketName = process.env.AWS_BUCKET_NAME || "sonnysgr-bucket";
@@ -158,6 +160,20 @@ const resolveTicket = async (ticketId: string, adminId: string, payload: any) =>
         console.error("[REFUND] dispute refund will retry via cron:", err)
       );
     }
+
+    notification.createNotification({
+      toId: ticket.buyerId.toString(),
+      toModel: "Buyer",
+      title: `Your support ticket has been ${payload.status.toLowerCase()}.`,
+      description: payload.resolutionDetails
+        ? String(payload.resolutionDetails).slice(0, 200)
+        : `Your ticket was ${payload.status.toLowerCase()} by our support team.`,
+      type: ENUM_NOTIFICATION_TYPE.DISPUTE_RESOLVED,
+      referenceId: ticket._id,
+      referenceModel: "SupportTicket",
+      metadata: {},
+    }).catch(() => {});
+
     return ticket;
   } catch (error: any) {
     await session.abortTransaction();

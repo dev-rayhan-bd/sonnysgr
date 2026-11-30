@@ -62,30 +62,32 @@ const getAlertPreferencesService = async (buyerId: string) => {
 };
 
 const updateGlobalAlertsService = async (buyerId: string, payload: any) => {
-  const buyer: any = await BuyerModel.findById(buyerId);
+  const buyer: any = await BuyerModel.findById(buyerId).select("alertPreferences").lean();
   if (!buyer) {
     throw new ApiError(404, "Buyer not found");
   }
 
-  if (payload.quietHours) {
-    buyer.alertPreferences = {
-      ...(buyer.alertPreferences as any),
-      ...payload,
-      quietHours: {
-        ...(buyer.alertPreferences?.quietHours as any),
-        ...payload.quietHours,
-      },
-    };
-  } else {
-    buyer.alertPreferences = {
-      ...(buyer.alertPreferences as any),
-      ...payload,
-    };
+  // Build $set with dot-notation so unmentioned sub-fields (like quietHours) are preserved
+  const setFields: Record<string, any> = {};
+  const { quietHours, ...flags } = payload;
+
+  for (const [key, value] of Object.entries(flags)) {
+    if (value !== undefined) setFields[`alertPreferences.${key}`] = value;
   }
 
-  // Save changes
-  await buyer.save();
-  return buyer.alertPreferences;
+  if (quietHours && typeof quietHours === "object") {
+    for (const [k, v] of Object.entries(quietHours)) {
+      if (v !== undefined) setFields[`alertPreferences.quietHours.${k}`] = v;
+    }
+  }
+
+  const updated = await BuyerModel.findByIdAndUpdate(
+    buyerId,
+    { $set: setFields },
+    { new: true }
+  ).select("alertPreferences").lean();
+
+  return (updated as any)?.alertPreferences;
 };
 
 const updateStoreAlertsService = async (buyerId: string, retailerId: string, payload: any) => {

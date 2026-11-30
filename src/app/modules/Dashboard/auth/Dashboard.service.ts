@@ -106,7 +106,7 @@ const getMyProfileService = async (userDetails: JwtPayload) => {
     throw new ApiError(400, "Admin ID is required");
   }
 
-  const admin = await AdminModel.findById(userId).select("-password");
+  const admin = await AdminModel.findById(userId).select("-password -passwordHash -verificationCode -verificationCodeExpiresAt -isTotpEnabled -totpSecret -__v");
   if (!admin) {
     throw new ApiError(404, "Admin profile not found");
   }

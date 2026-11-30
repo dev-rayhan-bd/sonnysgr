@@ -31,7 +31,7 @@ const createNewReport = async (
         retailerId: payload.retailerId,
         title: payload.title,
         content: payload.content,
-        isUrgent: payload.isUrgent ?? false,
+        isUrgent: payload.isUrgent === true || (payload.isUrgent as any) === "true",
     });
 
     if(!report){
