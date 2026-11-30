@@ -142,6 +142,23 @@ export class OfferNegotiationSubService {
       throw new AppError(StatusCodes.FORBIDDEN, "You are not a participant in this deal.");
     }
 
+    // Prevent self-acceptance: the last actor cannot accept their own offer/counter
+    if (offer.timeline.length > 0) {
+      const lastActor = offer.timeline[offer.timeline.length - 1];
+      if (String(lastActor.actorId) === String(profileId)) {
+        throw new AppError(StatusCodes.BAD_REQUEST, "You cannot accept your own offer or counter. Wait for the other party to respond.");
+      }
+    }
+
+    // Atomic claim: only transition from Pending/Countered — prevents double-accept race
+    const claimed = await (offer.constructor as any).findOneAndUpdate(
+      { _id: offer._id, status: { $in: ["Pending", "Countered"] } },
+      { $set: { status: "Accepting" } }
+    );
+    if (!claimed) {
+      throw new AppError(StatusCodes.CONFLICT, "This offer has already been accepted or is no longer available.");
+    }
+
     const actorRole = isSeller ? (offer.sellerRole as "Buyer" | "Reseller") : "Retailer";
 
     // 1. Generate 6-Digit In-Store Drop-Off Verification Code

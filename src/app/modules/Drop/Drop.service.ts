@@ -17,8 +17,15 @@ const createDropService = async (
     throw new ApiError(403, "user.status == suspanded user can not perform add product");
   }
 
-  // Enforce one drop at a time per retailer (like a single banner) — only this retailer's drops are replaced
-  await DropModel.deleteMany({ retailerId: userDetails.profileId });
+  // Only replace Pending/Rejected drops — never wipe an Approved or live drop
+  const activeDrop = await DropModel.findOne({
+    retailerId: userDetails.profileId,
+    approvalStatus: "Approved",
+  });
+  if (activeDrop) {
+    throw new ApiError(409, "You already have an approved drop. Edit or close it before creating a new one.");
+  }
+  await DropModel.deleteMany({ retailerId: userDetails.profileId, approvalStatus: { $in: ["Pending", "Rejected"] } });
 
   const imageUrls = await uploadFilesToCloudUrls(files, "drops");
 
@@ -113,6 +120,13 @@ const editDropService = async (
     };
   }
 
+  // If the drop was already approved and content fields changed, reset for re-review
+  const contentFields = ["dropName", "dropImages", "realeaseDate", "description", "brand", "model", "colorway"];
+  const hasContentChange = contentFields.some((f) => payload[f] !== undefined);
+  if (hasContentChange && drop.approvalStatus === "Approved") {
+    payload.approvalStatus = "Pending";
+  }
+
   Object.assign(drop, payload);
   await drop.save();
 
@@ -152,11 +166,16 @@ const getUpcomingDropsService = async (buyerId: string, query: Record<string, an
 
   const buyerObjId = new mongoose.Types.ObjectId(buyerId);
 
+  // Only show drops whose release date is in the future or within the last 24h (live window)
+  const liveWindowMs = 24 * 60 * 60 * 1000;
+  const cutoff = new Date(Date.now() - liveWindowMs);
+
   const pipeline: mongoose.PipelineStage[] = [
     {
       $match: {
         approvalStatus: "Approved",
         "stockAvailablity.staus": { $in: ["upcomming", "live"] },
+        realeaseDate: { $gte: cutoff },
       },
     },
     { $sort: { realeaseDate: 1 } },
@@ -189,7 +208,7 @@ const getUpcomingDropsService = async (buyerId: string, query: Record<string, an
               from: "retailers",
               localField: "retailerId",
               foreignField: "_id",
-              pipeline: [{ $project: { storeName: 1, profileImage: 1 } }],
+              pipeline: [{ $project: { name: 1, image: 1 } }],
               as: "retailer",
             },
           },

@@ -124,9 +124,9 @@ const addToWishlistController = catchAsync(async (req, res) => {
 
 const addToWantedlistController = catchAsync(async (req, res) => {
 
-    // const { user } = req as AuthRequest;
+    const { user } = req as AuthRequest;
 
-    const result = await EngagementServices.addToWantedlistService(req.params.id);
+    const result = await EngagementServices.addToWantedlistService(req.params.id, user.profileId);
 
     sendResponse(res, {
         statusCode: 200,
@@ -140,7 +140,7 @@ const removeFromWishlistController = catchAsync(async (req, res) => {
 
     const { user } = req as AuthRequest;
 
-    const result = await EngagementServices.removeFromWishlistService(req.params.id);
+    const result = await EngagementServices.removeFromWishlistService(req.params.id, user.profileId);
 
     sendResponse(res, {
         statusCode: 200,

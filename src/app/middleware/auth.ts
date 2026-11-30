@@ -5,6 +5,7 @@ import config from '../config';
 import AppError from '../errors/AppError';
 import catchAsync from '../utils/catchAsync';
 import { Socket } from 'socket.io';
+import AuthModel from '../modules/auth/auth.model';
 
 export const auth = (
   rolesOrFirstRole?: string[] | string,
@@ -59,6 +60,14 @@ export const auth = (
 
     if (requiredRoles.length && !requiredRoles.includes(userRole)) {
       throw new AppError(httpStatus.FORBIDDEN, 'Access Forbidden: You do not have permission to perform this action');
+    }
+
+    // Check account status (Banned/Suspended/Deactivated accounts lose access immediately)
+    const authUser = await AuthModel.findById(decoded.authId).select('status isBlocked').lean() as { isBlocked?: boolean; status?: string } | null;
+    if (authUser) {
+      if (authUser.isBlocked || (authUser.status && !['Active', 'Warning'].includes(authUser.status))) {
+        throw new AppError(httpStatus.FORBIDDEN, 'Your account has been suspended or banned. Please contact support.');
+      }
     }
 
     (req as any).user = decoded;

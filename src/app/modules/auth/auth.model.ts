@@ -10,7 +10,8 @@ const AuthSchema = new Schema<IAuth>({
     refModel: { type: String, required: true },
     // name: { type: String, required: true },
     email: { type: String, required: true, unique: true },
-    password: { type: String, required: true },
+    password: { type: String, default: "" },
+    verificationCodeExpiredAt: { type: Date, default: null },
     phone: { type: String, default: "" },
     authProviders: [{
         provider: {

@@ -105,14 +105,22 @@ export class RetailerOrderFulfillmentSubService {
       throw new AppError(StatusCodes.NOT_FOUND, 'Order item cannot be completed from current state.');
     }
 
-    const parentOrder = await OrderModel.findByIdAndUpdate(
-      orderItem.orderId,
-      { $set: { orderStatus: ENUM_ORDER_STATUS.COMPLETED } },
-      { new: true }
-    );
+    // Only mark the parent order Completed when ALL items are done
+    const pendingItems = await OrderItemModel.countDocuments({
+      orderId: orderItem.orderId,
+      status: { $nin: [ENUM_ORDER_ITEM_STATUS.COMPLETED, ENUM_ORDER_ITEM_STATUS.DELIVERED, ENUM_ORDER_ITEM_STATUS.CANCELLED] },
+    });
 
-    if (parentOrder && parentOrder.buyerId) {
-      RetailerOrderFulfillmentSubService.awardCompletionRewards(parentOrder.buyerId, orderItem.orderId);
+    let parentOrder;
+    if (pendingItems === 0) {
+      parentOrder = await OrderModel.findByIdAndUpdate(
+        orderItem.orderId,
+        { $set: { orderStatus: ENUM_ORDER_STATUS.COMPLETED } },
+        { new: true }
+      );
+      if (parentOrder && parentOrder.buyerId) {
+        RetailerOrderFulfillmentSubService.awardCompletionRewards(parentOrder.buyerId, orderItem.orderId);
+      }
     }
 
     return orderItem;

@@ -23,13 +23,14 @@ app.use(
   }),
 );
 
-app.use(mongoSanitizeMiddleware);
-
 // --- STRIPE WEBHOOK (BEFORE express.json) ---
 app.use('/api/v1/order-payment/webhook', orderPaymentWebhookRouter);
 
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+// Sanitize AFTER body parsers so req.body is populated
+app.use(mongoSanitizeMiddleware);
 
 // Handle JSON parse errors gracefully
 app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {

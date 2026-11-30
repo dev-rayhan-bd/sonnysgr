@@ -285,33 +285,29 @@ const addToWishlistService = async (userDetails: IJwtPayload, payload: { retaile
 
 }
 
-const addToWantedlistService = async (wishListId: string) => {
+const addToWantedlistService = async (wishListId: string, buyerId: string) => {
 
-    const wishListItem = await WishListModel.findById(wishListId);
+    const wishListItem = await WishListModel.findOneAndUpdate(
+        { _id: wishListId, buyerId },
+        { $set: { isWanted: true } },
+        { new: true }
+    );
 
     if(!wishListItem){
-        throw new ApiError(404, "Wishlist item not found to make wanted.");
+        throw new ApiError(404, "Wishlist item not found.");
     }
 
-    wishListItem.isWanted = true;
-
-    await wishListItem.save();
-
-    
-    
     return null;
 
 }
 
-const removeFromWishlistService = async (wishListId: string) => {
+const removeFromWishlistService = async (wishListId: string, buyerId: string) => {
 
-    const wishListItem = await WishListModel.findById(wishListId);
+    const deleted = await WishListModel.findOneAndDelete({ _id: wishListId, buyerId });
 
-    if(!wishListItem){
-        throw new ApiError(404, "Wishlist item not found to remove from wishlist.");
+    if(!deleted){
+        throw new ApiError(404, "Wishlist item not found.");
     }
-
-    await WishListModel.findByIdAndDelete(wishListId);
 
     return null;
 

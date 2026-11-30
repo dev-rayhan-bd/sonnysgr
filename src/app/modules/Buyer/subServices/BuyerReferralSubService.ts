@@ -172,20 +172,20 @@ export class BuyerReferralSubService {
     refereeBuyerId: Types.ObjectId,
     orderId: Types.ObjectId
   ) {
-    const referee = await BuyerModel.findById(refereeBuyerId);
-    if (!referee || referee.hasCompletedFirstPurchase) {
+    // Atomic: flip hasCompletedFirstPurchase from false→true (prevents double-pay race)
+    const referee = await BuyerModel.findOneAndUpdate(
+      { _id: refereeBuyerId, hasCompletedFirstPurchase: false },
+      { $set: { hasCompletedFirstPurchase: true } }
+    );
+    if (!referee) {
       return; // Already completed or not eligible
     }
 
-    // Mark first purchase as completed
-    referee.hasCompletedFirstPurchase = true;
-    await referee.save();
-
-    // Check if there was a pending referral reward
-    const reward = await ReferralRewardModel.findOne({
-      refereeId: refereeBuyerId,
-      status: "PENDING_FIRST_PURCHASE",
-    });
+    // Check if there was a pending referral reward — atomically claim it
+    const reward = await ReferralRewardModel.findOneAndUpdate(
+      { refereeId: refereeBuyerId, status: "PENDING_FIRST_PURCHASE" },
+      { $set: { status: "REWARDED", rewardedAt: new Date(), orderId } }
+    );
 
     if (!reward) return;
 
@@ -209,13 +209,7 @@ export class BuyerReferralSubService {
       $inc: { walletBalance: rewardAmount },
     });
 
-    // 3. Mark reward as completed
-    reward.status = "REWARDED";
-    reward.rewardedAt = new Date();
-    reward.orderId = orderId;
-    await reward.save();
-
-    // 4. Socket notifications
+    // 4. Socket notifications (reward already marked REWARDED atomically above)
     try {
       const io = getIO();
       io.to(reward.referrerId.toString()).emit("referral_reward_earned", {

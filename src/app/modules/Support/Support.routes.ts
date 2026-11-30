@@ -37,12 +37,6 @@ SupportRouter.post(
   SupportController.createTicket
 );
 
-SupportRouter.get(
-  "/presigned-url",
-  auth(["Buyer", "Retailer", "Reseller"]),
-  SupportController.getPresignedUrl
-);
-
 // Buyer: list own tickets + get single ticket status
 SupportRouter.get(
   "/my-tickets",

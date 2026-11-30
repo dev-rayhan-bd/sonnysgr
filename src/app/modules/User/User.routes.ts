@@ -33,14 +33,12 @@ userRouter.patch("/change-password",
 //dashboard
 
 userRouter.get("/get-al-user",
-    // auth(["Supplier","Customer"]),
-    // validateRequest(UserValidations.addBankDetailValidation),
+    auth(["Admin", "Super_Admin"]),
     UserController.dashboardGetUser
 );
 
 userRouter.get("/block-user/:id",
-    // auth(["Supplier","Customer"]),
-    // validateRequest(UserValidations.addBankDetailValidation),
+    auth(["Admin", "Super_Admin"]),
     UserController.blockUser
 );
 

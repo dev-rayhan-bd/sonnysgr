@@ -247,10 +247,13 @@ const registerWithSocialService = async (payload: any) => {
     // Generate verification code
     const { code, expiredAt } = generateVerifyCode(10);
 
+    // Social users get a random password so the required field is satisfied
+    const randomPassword = require("crypto").randomBytes(24).toString("hex");
+
     const userDataPayload: any = {
       refModel: UserModel.modelName,
       email,
-      // password,
+      password: randomPassword,
       role: payload?.userType,
       authProviders: [
         {
@@ -259,6 +262,7 @@ const registerWithSocialService = async (payload: any) => {
         },
       ],
       verificationCode: code,
+      verificationCodeExpiredAt: expiredAt,
     };
     // console.log("User data payload prepared:", userDataPayload);
 
@@ -619,28 +623,23 @@ const emailVerifyCode = async (payload: {
   const { email, verifyCode } = payload;
 
   const user = await AuthModel.findOne({ email: email.toLowerCase() }).select(
-    "profile email role verificationCode isEmailVerified",
+    "profile email role verificationCode verificationCodeExpiredAt isEmailVerified",
   );
 
   if (!user) {
     throw new ApiError(404, "User not found to verify otp.");
   }
 
-  // if (user.codeExpireIn < new Date(Date.now())) {
-  //     throw new AppError(httpStatus.BAD_REQUEST, 'Verify code is expired');
-  // }
+  if (user.verificationCodeExpiredAt && new Date(user.verificationCodeExpiredAt) < new Date()) {
+    throw new ApiError(400, "Verification code has expired. Please request a new one.");
+  }
 
   if (verifyCode !== user.verificationCode) {
     throw new ApiError(400, "Code doesn't match");
   }
 
-  // const result = await UserModel.findOneAndUpdate(
-  //     { email: email },
-  //     { isVerified: true },
-  //     { new: true, runValidators: true }
-  // );
-
   user.verificationCode = "";
+  user.verificationCodeExpiredAt = null;
   user.isEmailVerified = true;
 
   await user.save();
@@ -756,6 +755,7 @@ const sendEmailVerifyCodeService = async (payload: { email: string }) => {
   const { code, expiredAt } = generateVerifyCode(10);
 
   user.verificationCode = code;
+  user.verificationCodeExpiredAt = expiredAt;
 
   await user.save();
 

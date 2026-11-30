@@ -62,8 +62,8 @@ export class LockerFacadeService {
     return LockerQuerySubService.getMyLocker(userDetails, query);
   }
 
-  static async getSingleLockerItem(lockerItemId: string) {
-    return LockerQuerySubService.getSingleLockerItem(lockerItemId);
+  static async getSingleLockerItem(lockerItemId: string, viewerProfileId?: string) {
+    return LockerQuerySubService.getSingleLockerItem(lockerItemId, viewerProfileId);
   }
 
   static async getNearbyCommunityLockers(query: Record<string, unknown>) {

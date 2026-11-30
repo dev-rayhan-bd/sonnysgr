@@ -52,11 +52,10 @@ export class BuyerSizeMatchDiscoverySubService {
     const limit = Number(query.limit) || 12;
     const skip = (page - 1) * limit;
 
-    // Filters for product join
+    // Filters for product join — use $elemMatch to ensure both size and stock match the same variant
     const productMatch: any = {
       availability: { $in: ["Active", "Coming Soon"] },
-      "variant.size": targetSize,
-      "variant.stock": { $gt: 0 },
+      variant: { $elemMatch: { size: targetSize, stock: { $gt: 0 } } },
     };
 
     if (query.brand) {
@@ -211,7 +210,7 @@ export class BuyerSizeMatchDiscoverySubService {
                 $expr: { $eq: ["$retailerId", "$$storeId"] },
                 availability: "Active",
                 ...(targetSize
-                  ? { "variant.size": targetSize, "variant.stock": { $gt: 0 } }
+                  ? { variant: { $elemMatch: { size: targetSize, stock: { $gt: 0 } } } }
                   : {}),
               },
             },

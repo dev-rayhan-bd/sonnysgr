@@ -190,34 +190,59 @@ export class RetailerFinancialSubService {
       throw new AppError(StatusCodes.BAD_REQUEST, "Minimum withdrawal amount is $10.00.");
     }
 
-    // 1. Verify available balance
-    const overview = await this.getFinancialOverview(userDetails);
-    if (requestedAmount > overview.availableBalance) {
-      throw new AppError(
-        StatusCodes.BAD_REQUEST,
-        `Insufficient available balance ($${overview.availableBalance}) for requested withdrawal ($${requestedAmount}).`
-      );
-    }
-
     // 2. Fetch current payout settings
     const settings = await this.getPayoutSettings(userDetails);
 
-    // 3. Create Payout record atomically
-    const payout = await PayoutModel.create({
-      retailerId: new mongoose.Types.ObjectId(profileId),
-      amount: requestedAmount,
-      currency: "USD",
-      payoutMethod: payload.payoutMethod || settings.payoutMethod,
-      accountDetails: {
-        accountHolderName: settings.bankDetails.accountHolderName,
-        bankName: settings.bankDetails.bankName,
-        accountNumberMasked: settings.bankDetails.accountNumberMasked,
-        routingNumber: settings.bankDetails.routingNumber,
-        stripeAccountId: settings.stripeAccountId,
-      },
-      status: "PENDING",
-      requestedAt: new Date(),
-    });
+    // 1. Verify available balance inside a transaction to prevent double-withdrawal race
+    const session = await mongoose.startSession();
+    let payout: any;
+    try {
+      await session.withTransaction(async () => {
+        // Recompute balance within the transaction
+        const retailerObjectId = new mongoose.Types.ObjectId(profileId);
+        const [salesAgg, payoutAgg] = await Promise.all([
+          OrderItemModel.aggregate([
+            { $match: { retailerId: retailerObjectId, status: "Completed" } },
+            { $group: { _id: null, total: { $sum: "$totalPrice" } } },
+          ]).session(session),
+          PayoutModel.aggregate([
+            { $match: { retailerId: retailerObjectId, status: { $in: ["COMPLETED", "PENDING", "PROCESSING"] } } },
+            { $group: { _id: null, completed: { $sum: { $cond: [{ $eq: ["$status", "COMPLETED"] }, "$amount", 0] } }, pending: { $sum: { $cond: [{ $in: ["$status", ["PENDING", "PROCESSING"]] }, "$amount", 0] } } } },
+          ]).session(session),
+        ]);
+
+        const grossSales = salesAgg[0]?.total || 0;
+        const totalPaidOut = payoutAgg[0]?.completed || 0;
+        const pendingPayouts = payoutAgg[0]?.pending || 0;
+        const netEarnings = Math.round((grossSales * 0.95) * 100) / 100;
+        const availableBalance = Math.max(0, Math.round((netEarnings - totalPaidOut - pendingPayouts) * 100) / 100);
+
+        if (requestedAmount > availableBalance) {
+          throw new AppError(
+            StatusCodes.BAD_REQUEST,
+            `Insufficient available balance ($${availableBalance.toFixed(2)}) for requested withdrawal ($${requestedAmount}).`
+          );
+        }
+
+        payout = (await PayoutModel.create([{
+          retailerId: new mongoose.Types.ObjectId(profileId),
+          amount: requestedAmount,
+          currency: "USD",
+          payoutMethod: payload.payoutMethod || settings.payoutMethod,
+          accountDetails: {
+            accountHolderName: settings.bankDetails.accountHolderName,
+            bankName: settings.bankDetails.bankName,
+            accountNumberMasked: settings.bankDetails.accountNumberMasked,
+            routingNumber: settings.bankDetails.routingNumber,
+            stripeAccountId: settings.stripeAccountId,
+          },
+          status: "PENDING",
+          requestedAt: new Date(),
+        }], { session }))[0];
+      });
+    } finally {
+      await session.endSession();
+    }
 
     return payout;
   }

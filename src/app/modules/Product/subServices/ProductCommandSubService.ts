@@ -174,6 +174,10 @@ export class ProductCommandSubService {
       const previousCost = new Map<string, number | null>(
         (product.variant || []).map((v: any) => [String(v.size), v.costPrice ?? null])
       );
+      // Always carry reservedStock from the stored variant — never accept client-sent value
+      const previousReserved = new Map<string, number>(
+        (product.variant || []).map((v: any) => [String(v.size), Number(v.reservedStock || 0)])
+      );
       const barcodes = await ProductBarcodeSubService.assertBarcodesAvailable(
         profileId,
         parsed.map((v) => (v.barcode === undefined ? previous.get(String(v.size)) : v.barcode)),
@@ -188,7 +192,7 @@ export class ProductCommandSubService {
           v.costPrice !== undefined && v.costPrice !== null && v.costPrice !== ''
             ? Number(v.costPrice)
             : previousCost.get(String(v.size)) ?? null,
-        reservedStock: v.reservedStock || 0,
+        reservedStock: previousReserved.get(String(v.size)) ?? 0,
         barcode: barcodes[i],
       }));
     }
@@ -205,6 +209,11 @@ export class ProductCommandSubService {
       }
     }
 
+    const oldPrice = product.price;
+    const oldVariants: Map<string, number> = new Map(
+      (product.variant || []).map((v: any) => [String(v.size), Number(v.stock || 0)])
+    );
+
     const updated = await ProductModel.findByIdAndUpdate(
       productId,
       { $set: updateData },
@@ -214,6 +223,26 @@ export class ProductCommandSubService {
     if (!updated) {
       throw new AppError(StatusCodes.INTERNAL_SERVER_ERROR, 'Failed to update product.');
     }
+
+    // Fire-and-forget wishlist alerts
+    setImmediate(async () => {
+      try {
+        const { WishlistAlertSubService } = await import('../../Buyer/wishlist/subServices/WishlistAlertSubService');
+        // Price drop alert
+        const newPrice = updated.price;
+        if (newPrice < oldPrice) {
+          await WishlistAlertSubService.triggerPriceDropAlerts(productId, oldPrice, newPrice);
+        }
+        // Restock alerts per size
+        for (const v of updated.variant || []) {
+          const oldStock = oldVariants.get(String(v.size)) ?? 0;
+          if (oldStock === 0 && Number(v.stock) > 0) {
+            const retailer = await import('../../Retailer/Retailer.model').then(m => m.default.findById(profileId).select('name').lean()) as any;
+            await WishlistAlertSubService.triggerRestockAlerts(productId, String(v.size), retailer?.name || 'the store');
+          }
+        }
+      } catch (_) {}
+    });
 
     return updated;
   }

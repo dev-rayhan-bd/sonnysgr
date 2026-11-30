@@ -122,7 +122,7 @@ export class ChatConversationSubService {
           localField: "counterpartyId",
           foreignField: "_id",
           as: "retailerProfile",
-          pipeline: [{ $project: { storeName: 1, name: 1, logo: 1, isApproved: 1, rating: 1 } }],
+          pipeline: [{ $project: { name: 1, image: 1, averageRating: 1 } }],
         },
       },
       // Lookup Buyer info
@@ -132,7 +132,7 @@ export class ChatConversationSubService {
           localField: "counterpartyId",
           foreignField: "_id",
           as: "buyerProfile",
-          pipeline: [{ $project: { name: 1, avatar: 1, vipTier: 1 } }],
+          pipeline: [{ $project: { name: 1, image: 1, vipTier: 1 } }],
         },
       },
       // Lookup Reseller info
@@ -142,7 +142,7 @@ export class ChatConversationSubService {
           localField: "counterpartyId",
           foreignField: "_id",
           as: "resellerProfile",
-          pipeline: [{ $project: { storeName: 1, name: 1, profileImage: 1, trustScore: 1 } }],
+          pipeline: [{ $project: { name: 1, image: 1, trustScore: 1 } }],
         },
       },
       // Count unread messages for this user in this conversation

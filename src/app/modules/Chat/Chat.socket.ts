@@ -8,11 +8,22 @@ export const registerSocketHandlers = (socket: Socket) => {
   const user = socket.data?.user;
   if (!user) return;
 
-  // Join a specific conversation thread room
-  socket.on("join_chat", (data: { conversationId: string }) => {
-    if (data?.conversationId) {
+  // Join a specific conversation thread room (membership verified)
+  socket.on("join_chat", async (data: { conversationId: string }) => {
+    if (!data?.conversationId) return;
+    try {
+      const { ConversationModel } = await import("./Chat.model");
+      const conv = await ConversationModel.findOne(
+        { _id: data.conversationId, participants: new Types.ObjectId(user.profileId) },
+        { _id: 1 }
+      ).lean();
+      if (!conv) {
+        socket.emit("chat_error", { success: false, message: "Conversation not found or access denied." });
+        return;
+      }
       socket.join(data.conversationId);
-      console.log(`👤 User ${user.profileId} joined chat room: ${data.conversationId}`);
+    } catch (e) {
+      socket.emit("chat_error", { success: false, message: "Failed to join conversation." });
     }
   });
 

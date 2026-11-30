@@ -43,10 +43,10 @@ const getAllNotificationService = async (
   };
 };
 
-const deleteNotification = async (id: string) => {
-  const deletedNotification = await NotificationModel.findByIdAndDelete(id);
+const deleteNotification = async (id: string, profileId: string) => {
+  const deletedNotification = await NotificationModel.findOneAndDelete({ _id: id, toId: profileId });
   if (!deletedNotification) {
-    throw new ApiError(500, "Failed to delete notification");
+    throw new ApiError(404, "Notification not found.");
   }
   return deletedNotification;
 };
@@ -64,9 +64,9 @@ const getAllAdminNotificationService = async () => {
   return await AdminNotificationModel.find({}).sort({ createdAt: -1 }).lean();
 };
 
-const makeNotificationSeen = async (id: string) => {
-  const updatedNotification = await NotificationModel.findByIdAndUpdate(
-    id,
+const makeNotificationSeen = async (id: string, profileId: string) => {
+  const updatedNotification = await NotificationModel.findOneAndUpdate(
+    { _id: id, toId: profileId },
     { isSeen: true },
     { new: true }
   );
@@ -125,9 +125,9 @@ const makeAdminNotificationSeen = async (id: string) => {
   return updatedNotification;
 };
 
-const makeNotificationUnread = async (id: string) => {
-  const updated = await NotificationModel.findByIdAndUpdate(
-    id,
+const makeNotificationUnread = async (id: string, profileId: string) => {
+  const updated = await NotificationModel.findOneAndUpdate(
+    { _id: id, toId: profileId },
     { $set: { isSeen: false } },
     { new: true }
   );

@@ -117,29 +117,28 @@ export class BuyerLoyaltySubService {
    */
   static async claimDailyLogin(user: IJwtPayload) {
     const buyerObjectId = new Types.ObjectId(user.profileId);
-    const buyer = (await BuyerModel.findById(buyerObjectId).lean()) as any;
-
-    if (!buyer) {
-      throw new AppError(StatusCodes.NOT_FOUND, "Buyer profile not found");
-    }
-
-    const now = Date.now();
-    const lastClaim = buyer.lastDailyLoginClaim ? new Date(buyer.lastDailyLoginClaim).getTime() : 0;
     const cooldownMs = 24 * 60 * 60 * 1000;
+    const cutoff = new Date(Date.now() - cooldownMs);
 
-    if (now - lastClaim < cooldownMs) {
-      const remainingMs = cooldownMs - (now - lastClaim);
+    // Atomic claim — only succeeds if the last claim was more than 24 h ago
+    const claimed = await BuyerModel.findOneAndUpdate(
+      {
+        _id: buyerObjectId,
+        $or: [{ lastDailyLoginClaim: { $lt: cutoff } }, { lastDailyLoginClaim: null }, { lastDailyLoginClaim: { $exists: false } }],
+      },
+      { $set: { lastDailyLoginClaim: new Date() } },
+      { new: true }
+    ).lean() as any;
+
+    if (!claimed) {
+      const buyer = (await BuyerModel.findById(buyerObjectId).select("lastDailyLoginClaim").lean()) as any;
+      if (!buyer) throw new AppError(StatusCodes.NOT_FOUND, "Buyer profile not found");
+      const remainingMs = cooldownMs - (Date.now() - new Date(buyer.lastDailyLoginClaim).getTime());
       const remainingHours = Math.ceil(remainingMs / (1000 * 60 * 60));
-      throw new AppError(
-        StatusCodes.BAD_REQUEST,
-        `Daily login reward already claimed. Next claim available in ${remainingHours} hours.`
-      );
+      throw new AppError(StatusCodes.BAD_REQUEST, `Daily login reward already claimed. Next claim available in ${remainingHours} hours.`);
     }
 
     const pointsToAward = 10;
-    await BuyerModel.findByIdAndUpdate(buyerObjectId, {
-      $set: { lastDailyLoginClaim: new Date() },
-    });
 
     const result = await this.awardPointsInternal(
       buyerObjectId,

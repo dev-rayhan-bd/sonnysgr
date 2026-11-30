@@ -6,7 +6,8 @@ export interface IAuth {
     email: string;
     name?: string;
     phone?: string;
-    password: string;
+    password?: string;
+    verificationCodeExpiredAt?: Date | null;
     authProviders: {
         provider: string,
         providerId: string

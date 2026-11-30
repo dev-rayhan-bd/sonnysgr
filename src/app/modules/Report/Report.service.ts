@@ -26,9 +26,12 @@ const createNewReport = async (
 
 
     const report = await ReportModel.create({
-        buyerId:profileId,
+        buyerId: profileId,
         images: imageUrls,
-        ...payload
+        retailerId: payload.retailerId,
+        title: payload.title,
+        content: payload.content,
+        isUrgent: payload.isUrgent ?? false,
     });
 
     if(!report){

@@ -37,15 +37,27 @@ export class LockerQuerySubService {
   /**
    * Get single locker sneaker details with native $lookup join (Zero .populate())
    */
-  static async getSingleLockerItem(lockerItemId: string) {
+  static async getSingleLockerItem(lockerItemId: string, viewerProfileId?: string) {
     if (!mongoose.Types.ObjectId.isValid(lockerItemId)) {
       throw new AppError(StatusCodes.BAD_REQUEST, "Invalid locker item ID.");
     }
 
     const objectId = new mongoose.Types.ObjectId(lockerItemId);
 
-    // Atomically increment views count
-    await LockerModel.findByIdAndUpdate(objectId, { $inc: { viewsCount: 1 } });
+    // Check item exists and enforce privacy before incrementing views
+    const item = await LockerModel.findById(objectId).select("isPublic buyerId").lean() as any;
+    if (!item) {
+      throw new AppError(StatusCodes.NOT_FOUND, "Locker sneaker not found.");
+    }
+    const isOwner = viewerProfileId && String(item.buyerId) === String(viewerProfileId);
+    if (!item.isPublic && !isOwner) {
+      throw new AppError(StatusCodes.FORBIDDEN, "This locker item is private.");
+    }
+
+    // Atomically increment views count (only for non-owner viewers)
+    if (!isOwner) {
+      await LockerModel.findByIdAndUpdate(objectId, { $inc: { viewsCount: 1 } });
+    }
 
     const pipeline: any[] = [
       { $match: { _id: objectId } },

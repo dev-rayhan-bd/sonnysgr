@@ -103,8 +103,9 @@ const getMyLocker = catchAsync(async (req: Request, res: Response) => {
 
 const getSingleLockerItem = catchAsync(async (req: Request, res: Response) => {
   const id = req.params.id as string;
+  const viewerProfileId = (req as any).user?.profileId as string | undefined;
 
-  const result = await LockerFacadeService.getSingleLockerItem(id);
+  const result = await LockerFacadeService.getSingleLockerItem(id, viewerProfileId);
 
   sendResponse(res, {
     statusCode: StatusCodes.OK,

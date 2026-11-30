@@ -22,9 +22,9 @@ const generatePresignedUrl = async (fileName: string, fileType: string) => {
 
 const createTicket = async (buyerId: string, payload: any) => {
   if (payload.orderId) {
-    const order = await OrderModel.findById(payload.orderId);
+    const order = await OrderModel.findOne({ _id: payload.orderId, buyerId });
     if (!order) {
-      throw new ApiError(404, "Associated order not found");
+      throw new ApiError(404, "Associated order not found or does not belong to you.");
     }
   }
 
@@ -101,6 +101,10 @@ const resolveTicket = async (ticketId: string, adminId: string, payload: any) =>
 
     // Process refund logic if desired resolution was refund
     if (payload.status === "Resolved" && (ticket.desiredResolution === "Full refund" || ticket.desiredResolution === "Partial refund")) {
+      if (ticket.desiredResolution === "Partial refund" && !payload.refundAmount) {
+        throw new ApiError(400, "refundAmount is required for a partial refund.");
+      }
+
       const order = await OrderModel.findById(ticket.orderId).session(session);
       if (!order) {
         throw new ApiError(404, "Associated order not found for refund processing");
@@ -110,7 +114,7 @@ const resolveTicket = async (ticketId: string, adminId: string, payload: any) =>
       // refundKey per ticket: resolving the same ticket twice can never refund twice.
       const queued = await OrderPaymentFacadeService.queueRefund({
         orderId: order._id,
-        amount: payload.refundAmount || undefined,
+        amount: ticket.desiredResolution === "Partial refund" ? Number(payload.refundAmount) : undefined,
         reason: REFUND_REASON.DISPUTE_RESOLUTION,
         refundKey: `dispute:${ticket._id}`,
         session,

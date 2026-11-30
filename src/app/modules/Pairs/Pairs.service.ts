@@ -704,30 +704,33 @@ const cancelPairRequest = async (
       throw new ApiError(400, "You can not cancel a already rejected request.");
     }
 
+    const wasAccepted = pairRequest.status === ENUM_PAIR_REQUEST_STATUS.ACCEPTED;
     pairRequest.status = ENUM_PAIR_REQUEST_STATUS.CANCELLED;
     await pairRequest.save();
 
-    //add stock back to the pair
-    const addStockBack = await PairsModel.findOneAndUpdate(
-      {
-        _id: pairRequest?.pairId,
-        variant: {
-          $elemMatch: {
-            gender: pairRequest?.variant?.gender,
-            size: pairRequest?.variant?.size,
+    // Only return stock when the request was previously Accepted (stock was decremented on accept)
+    if (wasAccepted) {
+      const addStockBack = await PairsModel.findOneAndUpdate(
+        {
+          _id: pairRequest?.pairId,
+          variant: {
+            $elemMatch: {
+              gender: pairRequest?.variant?.gender,
+              size: pairRequest?.variant?.size,
+            },
           },
         },
-      },
-      {
-        $inc: {
-          "variant.$.stock": pairRequest?.quantity,
+        {
+          $inc: {
+            "variant.$.stock": pairRequest?.quantity,
+          },
         },
-      },
-      { new: true },
-    );
+        { new: true },
+      );
 
-    if (!addStockBack) {
-      throw new ApiError(400, "Failed to add stock back to the pair");
+      if (!addStockBack) {
+        throw new ApiError(400, "Failed to add stock back to the pair");
+      }
     }
 
     //notification to reseller

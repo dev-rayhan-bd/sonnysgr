@@ -34,9 +34,9 @@ EngagementRouter.post(
 
 EngagementRouter.get(
     "/get-nearby-user",
-    // authorizeUser,
+    authorizeUser,
     validateRequest(EngagementValidations.validateLatLongTofilterNearbyUsers),
-    EngagementController.getNearbyUser   
+    EngagementController.getNearbyUser
 );
 
 EngagementRouter.get(
@@ -55,9 +55,8 @@ EngagementRouter.get(
 
 EngagementRouter.post(
     "/get-follow-user-details/:id",
-    // authorizeUser,
-    // validateRequest(EngagementValidations.addToWishListValidation),
-    EngagementController.getFollowUserDetailsController   
+    authorizeUser,
+    EngagementController.getFollowUserDetailsController
 );
 
 //wishlist

@@ -115,7 +115,7 @@ export class PendingOrderSubService {
     }
 
     const subtotal = roundMoney(lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0));
-    const shippingCharge = ORDER_SHIPPING_CHARGE;
+    const shippingCharge = shippingAddress ? ORDER_SHIPPING_CHARGE : 0;
     let appliedDiscount = 0;
     if (promoCode && promoCode.trim()) {
       const promo = resolvePromoDiscount(promoCode, subtotal);

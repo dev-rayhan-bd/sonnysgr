@@ -18,7 +18,8 @@ const getAllNotification = catchAsync(async (req, res) => {
 });
 
 const deleteNotification = catchAsync(async (req, res) => {
-  const result = await NotificationServices.deleteNotification(req.params.id);
+  const { user } = req as AuthRequest;
+  const result = await NotificationServices.deleteNotification(req.params.id, user.profileId);
 
   sendResponse(res, {
     statusCode: 200,
@@ -51,7 +52,8 @@ const deleteAdminNotification = catchAsync(async (req, res) => {
 });
 
 const makeNotificationSeen = catchAsync(async (req, res) => {
-  const result = await NotificationServices.makeNotificationSeen(req.params.id);
+  const { user } = req as AuthRequest;
+  const result = await NotificationServices.makeNotificationSeen(req.params.id, user.profileId);
 
   sendResponse(res, {
     statusCode: 200,
@@ -85,7 +87,8 @@ const makeAdminNotificationSeen = catchAsync(async (req, res) => {
 });
 
 const makeNotificationUnread = catchAsync(async (req, res) => {
-  const result = await NotificationServices.makeNotificationUnread(req.params.id);
+  const { user } = req as AuthRequest;
+  const result = await NotificationServices.makeNotificationUnread(req.params.id, user.profileId);
 
   sendResponse(res, {
     statusCode: 200,
