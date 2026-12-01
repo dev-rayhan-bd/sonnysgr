@@ -87,7 +87,7 @@ PairsRouter.get(
 
 PairsRouter.get(
   "/get-single-product-request/:id",
-  // authorizeUser,
+  authorizeUser,
   // validateRequest(PairsValidations.addNewPairsZodSchema),
   PairsController.getSinglePairRequestDetails,
 );
@@ -97,6 +97,13 @@ PairsRouter.post(
   auth(["Reseller", ]),
   // validateRequest(PairsValidations.addNewPairsZodSchema),
   PairsController.acceptPairRequestController,
+);
+
+// Retailer accepts a countered pair request from the reseller
+PairsRouter.post(
+  "/retailer-accept-pair-request/:id",
+  auth(["Retailer"]),
+  PairsController.retailerAcceptPairRequestController,
 );
 
 PairsRouter.post(

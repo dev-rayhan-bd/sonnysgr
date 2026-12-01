@@ -15,7 +15,7 @@ const SupportTicketSchema = new Schema<ISupportTicket>(
     desiredResolution: {
       type: String,
       enum: ["Full refund", "Partial refund", "Store credit", "Just want it resolved"],
-      required: true,
+      required: false,
     },
     isTimeSensitive: { type: Boolean, default: false },
     status: {

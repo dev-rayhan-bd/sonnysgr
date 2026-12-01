@@ -6,7 +6,7 @@ const createTicketValidationSchema = z.object({
     orderId: z.string().optional(),
     description: z.string().min(1).max(1000),
     attachments: z.array(z.string()).optional(),
-    desiredResolution: z.enum(["Full refund", "Partial refund", "Store credit", "Just want it resolved"]),
+    desiredResolution: z.enum(["Full refund", "Partial refund", "Store credit", "Just want it resolved"]).optional(),
     isTimeSensitive: z.boolean().optional(),
   }),
 });

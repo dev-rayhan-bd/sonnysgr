@@ -155,6 +155,17 @@ const acceptPairRequestController = catchAsync(async (req, res) => {
     });
 });
 
+const retailerAcceptPairRequestController = catchAsync(async (req, res) => {
+    const { user } = req as AuthRequest;
+    const result = await PairsServices.retailerAcceptPairRequest(user, req.params.id);
+    sendResponse(res, {
+        statusCode: 200,
+        success: true,
+        message: "Counter offer accepted successfully.",
+        data: result,
+    });
+});
+
 const cancelPairRequestController = catchAsync(async (req, res) => {
 
     const { user } = req as AuthRequest;
@@ -279,6 +290,7 @@ const PairsController = {
     makeRequestForPairController,
     getAllRetailerPairRequestController,
     retailerProposeCounterOfferToPairRequestController,
+    retailerAcceptPairRequestController,
 
     getAllpairRequestController,
     getSinglePairRequestDetails,

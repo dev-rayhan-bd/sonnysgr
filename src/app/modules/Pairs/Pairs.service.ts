@@ -434,28 +434,58 @@ const getAllPairRequestsForReseller = async (
   limit = parseInt(limit as any) || 10;
   let skip = ((page as number) - 1) * (limit as number);
 
-  const [pairs, totalPairs] = await Promise.all([
-    PairRequestModel.find(filter)
-      .populate({
-        path: "retailerId",
-        select: "name image address averageRating badge",
-      })
-      .populate({
-        path: "pairId",
-        select: "name images  sneakerAttributes tshirtAttributes",
-      })
-      .select("variant askingPrice  status note createdAt")
-      .sort({ createdAt: -1 })
-      .skip(skip)
-      .limit(limit as number)
-      .lean(),
-
-    PairRequestModel.countDocuments(filter),
+  const [result] = await PairRequestModel.aggregate([
+    { $match: filter },
+    { $sort: { createdAt: -1 } },
+    {
+      $facet: {
+        data: [
+          { $skip: skip },
+          { $limit: limit as number },
+          {
+            $lookup: {
+              from: "retailers",
+              localField: "retailerId",
+              foreignField: "_id",
+              pipeline: [{ $project: { name: 1, image: 1, address: 1, averageRating: 1, badge: 1 } }],
+              as: "retailer",
+            },
+          },
+          { $unwind: { path: "$retailer", preserveNullAndEmptyArrays: true } },
+          {
+            $lookup: {
+              from: "pairs",
+              localField: "pairId",
+              foreignField: "_id",
+              pipeline: [{ $project: { name: 1, images: 1, sneakerAttributes: 1, tshirtAttributes: 1 } }],
+              as: "pair",
+            },
+          },
+          { $unwind: { path: "$pair", preserveNullAndEmptyArrays: true } },
+          {
+            $project: {
+              variant: 1,
+              askingPrice: 1,
+              quantity: 1,
+              status: 1,
+              note: 1,
+              offerHistory: 1,
+              validity: 1,
+              createdAt: 1,
+              retailer: 1,
+              pair: 1,
+            },
+          },
+        ],
+        total: [{ $count: "count" }],
+      },
+    },
   ]);
 
+  const totalPairs = result?.total?.[0]?.count ?? 0;
+  const pairs = result?.data ?? [];
   const totalPage = Math.ceil(totalPairs / (limit as number));
-
-  const hasNextPage = (page as number) < totalPage ? true : false;
+  const hasNextPage = (page as number) < totalPage;
 
   return {
     meta: {
@@ -468,10 +498,6 @@ const getAllPairRequestsForReseller = async (
     pairs,
     pairCount: pairs.length,
   };
-
-  // const pairRequests = await PairRequestModel.find(filter).lean();
-
-  // return pairRequests;
 };
 
 const getSInglePairRequestService = async (pairRequestId: string) => {
@@ -497,6 +523,92 @@ const getSInglePairRequestService = async (pairRequestId: string) => {
   }
 
   return request;
+};
+
+const retailerAcceptPairRequest = async (
+  userDetails: IJwtPayload,
+  pairRequestId: string,
+) => {
+  const { profileId } = userDetails;
+
+  const pairRequest: any = await PairRequestModel.findById(pairRequestId);
+  if (!pairRequest) {
+    throw new ApiError(404, "Pair request not found.");
+  }
+
+  if (pairRequest.retailerId.toString() !== profileId) {
+    throw new ApiError(403, "You do not have permission to accept this pair request.");
+  }
+
+  if (pairRequest.status !== ENUM_PAIR_REQUEST_STATUS.COUNTER) {
+    throw new ApiError(400, "Only a countered pair request can be accepted by the retailer.");
+  }
+
+  const pair = await PairsModel.findById(pairRequest.pairId);
+  if (!pair) {
+    throw new ApiError(404, "Pair not found.");
+  }
+
+  const variant = pair.variant.find(
+    (item: any) =>
+      item?.size == pairRequest.variant?.size?.toString() &&
+      item?.gender == pairRequest.variant?.gender,
+  );
+
+  if (!variant) {
+    throw new ApiError(404, "Pair variant not found.");
+  }
+
+  if (variant.stock < pairRequest.quantity) {
+    throw new ApiError(400, "Insufficient pair stock to fulfill this request.");
+  }
+
+  const adjusted = await PairsModel.findOneAndUpdate(
+    {
+      _id: pairRequest.pairId,
+      variant: {
+        $elemMatch: {
+          gender: pairRequest.variant?.gender,
+          size: pairRequest.variant?.size,
+          stock: { $gte: pairRequest.quantity },
+        },
+      },
+    },
+    { $inc: { "variant.$.stock": -pairRequest.quantity } },
+    { new: true },
+  );
+
+  if (!adjusted) {
+    throw new ApiError(400, "Insufficient stock. Please try again.");
+  }
+
+  pairRequest.status = ENUM_PAIR_REQUEST_STATUS.ACCEPTED;
+  await pairRequest.save();
+
+  await Promise.all([
+    notification.createNotification({
+      toId: profileId,
+      toModel: "Retailer",
+      title: "You accepted a counter offer.",
+      description: "You accepted the reseller's counter offer for a pair request.",
+      type: ENUM_NOTIFICATION_TYPE.ACCEPTED_PAIR_REQUEST,
+      referenceId: pairRequest._id,
+      referenceModel: "PairRequestModel",
+      metadata: {},
+    }),
+    notification.createNotification({
+      toId: pairRequest.resellerId,
+      toModel: "Reseller",
+      title: "Retailer accepted your counter offer.",
+      description: "The retailer has accepted your counter offer for the pair request.",
+      type: ENUM_NOTIFICATION_TYPE.ACCEPTED_PAIR_REQUEST,
+      referenceId: pairRequest._id,
+      referenceModel: "PairRequestModel",
+      metadata: {},
+    }),
+  ]);
+
+  return { status: pairRequest.status, price: pairRequest.askingPrice };
 };
 
 const acceptPairRequest = async (
@@ -1639,6 +1751,7 @@ const PairsServices = {
   makeRequestForPairService,
   getAllPairRequestsForRetailer,
   retailerProposeCounterOfferToPairRequest,
+  retailerAcceptPairRequest,
 
   getAllPairRequestsForReseller,
   getSInglePairRequestService,
