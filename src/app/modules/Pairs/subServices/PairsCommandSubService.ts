@@ -67,9 +67,14 @@ export class PairsCommandSubService {
 
     // 3. Condition and visibility controls
     const condition = payload.condition || "Deadstock";
-    const isVisibleToStore = payload.isVisibleToStore !== undefined ? parseFormBoolean(payload.isVisibleToStore) : true;
-    const isShowAskingPrice = payload.isShowAskingPrice !== undefined ? parseFormBoolean(payload.isShowAskingPrice) : true;
-    const isAllowDirectRequest = payload.isAllowDirectRequest !== undefined ? parseFormBoolean(payload.isAllowDirectRequest) : true;
+    // An empty multipart field means "not provided", not false. Without this an unset
+    // toggle would publish the listing hidden from every store.
+    const formFlag = (value: unknown) =>
+      value === undefined || value === "" ? true : parseFormBoolean(value);
+
+    const isVisibleToStore = formFlag(payload.isVisibleToStore);
+    const isShowAskingPrice = formFlag(payload.isShowAskingPrice);
+    const isAllowDirectRequest = formFlag(payload.isAllowDirectRequest);
 
     // condition / color belong to sneakerAttributes (top-level values were silently dropped)
     const parsedAttributes = parseFormJson<Record<string, unknown>>(payload.sneakerAttributes);
