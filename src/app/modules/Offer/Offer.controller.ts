@@ -114,9 +114,10 @@ const getInboundOffers = catchAsync(async (req, res) => {
 });
 
 const getOfferDetailsById = catchAsync(async (req, res) => {
+  const { user } = req as AuthRequest;
   const { id } = req.params;
 
-  const result = await OfferFacadeService.getOfferDetailsById(id);
+  const result = await OfferFacadeService.getOfferDetailsById(user, id);
 
   sendResponse(res, {
     statusCode: 200,

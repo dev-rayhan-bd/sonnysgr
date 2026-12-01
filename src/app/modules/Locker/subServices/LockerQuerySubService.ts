@@ -5,6 +5,7 @@ import { IJwtPayload } from "../../../../interface/jwt.interface";
 import LockerModel from "../Locker.model";
 import QueryBuilder from "../../../builder/QueryBuilder";
 import { LockerCommunitySubService } from "./LockerCommunitySubService";
+import escapeRegex from "../../../../utilities/escapeRegex";
 
 /**
  * Sub-Service dedicated to Locker Read Queries, Public Community Browsing & Hyper-Local Feeds
@@ -132,7 +133,7 @@ export class LockerQuerySubService {
     const limit = Number(query.limit) || 10;
     const skip = (page - 1) * limit;
 
-    const brandFilter = query.brand ? { brand: { $regex: String(query.brand), $options: "i" } } : {};
+    const brandFilter = query.brand ? { brand: { $regex: escapeRegex(query.brand), $options: "i" } } : {};
     const sizeFilter = query.size ? { size: String(query.size) } : {};
 
     const pipeline: any[] = [

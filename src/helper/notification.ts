@@ -14,8 +14,15 @@ class NotificationService {
     referenceId?: string;
     referenceModel?: string;
     metadata?: any;
+    metaData?: any;
   }) {
-    const notification = await NotificationModel.create(payload);
+    // The schema field is `metaData`; nearly every caller writes `metadata`, which Mongoose
+    // silently drops in strict mode. Normalise here so no caller loses its payload.
+    const { metadata, metaData, ...rest } = payload;
+    const notification = await NotificationModel.create({
+      ...rest,
+      metaData: metaData ?? metadata ?? {},
+    });
 
     // Emit real-time event & notification badge count
     try {

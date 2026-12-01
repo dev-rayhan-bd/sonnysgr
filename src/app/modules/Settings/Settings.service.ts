@@ -5,7 +5,10 @@ import { FaqModel, HelpAndSupportModel, PrivacyPolicyModel, TermsConditionsModel
 //help and support service
 const submitHelpAndSupportService = async (payload: IHelpAndSupport) => {
 
-    const result = await HelpAndSupportModel.create({...payload});
+    const result = await HelpAndSupportModel.create({
+        ...payload,
+        email: String(payload.email || "").trim().toLowerCase(),
+    });
 
     if (!result) {
         throw new ApiError(500, "Failed to submit help and support request");
@@ -41,12 +44,19 @@ const getPrivacyPolicy = async () => {
 
 };
 
-const editPrivacyPolicy = async (id: string, payload: ISettings) => {
+/**
+ * Privacy policy and terms are single documents — `getPrivacyPolicy` reads them with
+ * `findOne({})`. The editors used `findByIdAndUpdate`, so with no document in the database
+ * there was no id to pass and no create route either: the content could never be written.
+ * Upserting the one document makes the id optional and the first save work.
+ */
+const editPrivacyPolicy = async (_id: string | undefined, payload: ISettings) => {
 
-  
-  const result = await PrivacyPolicyModel.findByIdAndUpdate(id , {...payload}, {
+  const result = await PrivacyPolicyModel.findOneAndUpdate({}, {...payload}, {
     new: true,
+    upsert: true,
     runValidators: true,
+    setDefaultsOnInsert: true,
   });
 
   if(!result){
@@ -64,18 +74,21 @@ const getTermsConditions = async () => {
 
 };
 
-const editTermsConditions = async (id: string,payload: ISettings) => {
+/** Same single-document upsert as the privacy policy above. */
+const editTermsConditions = async (_id: string | undefined, payload: ISettings) => {
 
-    
-    const result = await TermsConditionsModel.findByIdAndUpdate( id , payload, {
+
+    const result = await TermsConditionsModel.findOneAndUpdate( {} , payload, {
         new: true,
+        upsert: true,
         runValidators: true,
+        setDefaultsOnInsert: true,
     });
 
     if(!result){
         throw new ApiError(500,"failed to update Terms and conditions");
     }
-    
+
     return result;
 };
 

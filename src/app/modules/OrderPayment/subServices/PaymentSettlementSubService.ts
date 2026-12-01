@@ -4,6 +4,7 @@ import OrderPaymentModel from "../OrderPayment.model";
 import { OrderItemModel, OrderModel } from "../../Order/Order.model";
 import CartModel from "../../Cart/Cart.model";
 import { OrderInventorySubService } from "../../Order/subServices/OrderInventorySubService";
+import { OrderNotificationSubService } from "../../Order/subServices/OrderNotificationSubService";
 import NotificationHelper from "../../../../helper/notification";
 import {
   ENUM_CART_STATUS,
@@ -91,6 +92,12 @@ export class PaymentSettlementSubService {
       return outcome;
     }
 
+    // Both sides hear about it: the store needs to act, the buyer needs to know it went through
+    OrderNotificationSubService.paymentConfirmed(
+      outcome.order,
+      outcome.order.orderStatus === ENUM_ORDER_STATUS.HOLDING,
+      outcome.order.holdingEndTime
+    );
     this.notifyRetailers(outcome.order, outcome.items);
     return { applied: true, orderId: outcome.order._id };
   }
@@ -199,7 +206,9 @@ export class PaymentSettlementSubService {
       {
         $set: {
           orderStatus: ENUM_ORDER_STATUS.CANCELLED,
-          paymentStatus: ENUM_PAYMENT_STATUS.FAILED,
+          // Reported as "Failed", which read as a declined card. This order was never
+          // charged — the checkout was cancelled or expired before any payment.
+          paymentStatus: ENUM_PAYMENT_STATUS.CANCELLED,
           cancelReason: cancelReason || null,
           cancelledBy,
           cancelledAt: new Date(),

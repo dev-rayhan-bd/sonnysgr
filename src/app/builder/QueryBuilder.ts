@@ -1,4 +1,5 @@
 import { FilterQuery, Query } from 'mongoose';
+import escapeRegex from '../../utilities/escapeRegex';
 ///
 class QueryBuilder<T> {
   public modelQuery: Query<T[], T>;
@@ -12,7 +13,7 @@ class QueryBuilder<T> {
   search(searchableFields: string[]) {
     const rawSearch = (this?.query?.search || this?.query?.searchTerm) as string;
     // Escape regex metacharacters so user input like "(" can't crash the query
-    const search = rawSearch ? String(rawSearch).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : rawSearch;
+    const search = rawSearch ? escapeRegex(rawSearch) : rawSearch;
     if (search) {
       this.modelQuery = this.modelQuery.find({
         $or: searchableFields.map(

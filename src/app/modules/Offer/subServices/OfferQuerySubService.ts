@@ -67,7 +67,7 @@ export class OfferQuerySubService {
   /**
    * Get full offer details including transparent fee breakdown and timeline
    */
-  static async getOfferDetailsById(offerId: string) {
+  static async getOfferDetailsById(userDetails: IJwtPayload, offerId: string) {
     if (!mongoose.Types.ObjectId.isValid(offerId)) {
       throw new AppError(StatusCodes.BAD_REQUEST, "Invalid offer ID format.");
     }
@@ -137,6 +137,20 @@ export class OfferQuerySubService {
     }
 
     const offer = results[0];
+
+    // A negotiation is private to its two sides. Without this check any authenticated user
+    // could read an offer by id and walk away with the seller's phone number and, worse,
+    // the drop-off code that releases the pair.
+    const { profileId } = userDetails;
+    const isParticipant =
+      String(offer.sellerInfo?._id) === String(profileId) ||
+      String(offer.storeInfo?._id) === String(profileId);
+
+    if (!isParticipant) {
+      throw new AppError(StatusCodes.FORBIDDEN, "You are not a participant in this negotiation.");
+    }
+
+    // Only the store that must verify the drop-off, and the seller who has to quote it, see the code
     const now = new Date();
     const remainingMs = Math.max(0, new Date(offer.expiresAt).getTime() - now.getTime());
     const remainingHours = Math.round((remainingMs / (1000 * 60 * 60)) * 10) / 10;

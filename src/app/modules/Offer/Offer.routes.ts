@@ -1,6 +1,8 @@
 import express from "express";
 import { auth, authorizeUser } from "../../middleware/auth";
+import validateRequest from "../../middleware/validateRequest";
 import OfferController from "./Offer.controller";
+import OfferValidations from "./Offer.validation";
 
 const OfferRouter = express.Router();
 
@@ -8,6 +10,7 @@ const OfferRouter = express.Router();
 OfferRouter.post(
   "/send-offer",
   auth(["Retailer"]),
+  validateRequest(OfferValidations.sendOfferValidation),
   OfferController.sendOffer
 );
 
@@ -15,6 +18,7 @@ OfferRouter.post(
 OfferRouter.post(
   "/withdraw-offer/:id",
   auth(["Retailer"]),
+  validateRequest(OfferValidations.withdrawOfferValidation),
   OfferController.withdrawOffer
 );
 
@@ -22,6 +26,7 @@ OfferRouter.post(
 OfferRouter.post(
   "/counter-offer/:id",
   authorizeUser,
+  validateRequest(OfferValidations.counterOfferValidation),
   OfferController.counterOffer
 );
 
@@ -29,6 +34,7 @@ OfferRouter.post(
 OfferRouter.post(
   "/accept-offer/:id",
   authorizeUser,
+  validateRequest(OfferValidations.acceptOfferValidation),
   OfferController.acceptOffer
 );
 
@@ -36,6 +42,7 @@ OfferRouter.post(
 OfferRouter.post(
   "/decline-offer/:id",
   authorizeUser,
+  validateRequest(OfferValidations.declineOfferValidation),
   OfferController.declineOffer
 );
 
@@ -43,6 +50,7 @@ OfferRouter.post(
 OfferRouter.post(
   "/verify-dropoff",
   auth(["Retailer"]),
+  validateRequest(OfferValidations.verifyDropoffValidation),
   OfferController.verifyDropoffAndSettle
 );
 
@@ -50,6 +58,7 @@ OfferRouter.post(
 OfferRouter.get(
   "/my-sent-offers",
   auth(["Retailer"]),
+  validateRequest(OfferValidations.offerListQueryValidation),
   OfferController.getMySentOffers
 );
 
@@ -57,13 +66,15 @@ OfferRouter.get(
 OfferRouter.get(
   "/inbound-requests",
   auth(["Buyer", "Reseller"]),
+  validateRequest(OfferValidations.offerListQueryValidation),
   OfferController.getInboundOffers
 );
 
-// Offer Details with 5% fee calculation, price comparison and timeline
+// Offer Details with 5% fee calculation, price comparison and timeline (participants only)
 OfferRouter.get(
   "/details/:id",
   authorizeUser,
+  validateRequest(OfferValidations.offerDetailsValidation),
   OfferController.getOfferDetailsById
 );
 

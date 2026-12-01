@@ -32,6 +32,14 @@ settingsRouter.get(
     SettingsController.getPrivacyPolicy
 );
 
+// Single document: the id-less form creates it the first time, /:id stays for existing callers
+settingsRouter.patch(
+    "/update-privacy-policy",
+    auth(["Admin", "Super_Admin"]),
+    validateRequest(SettingsValidations.settingsValidationSchema),
+    SettingsController.editPrivacyPolicy
+);
+
 settingsRouter.patch(
     "/update-privacy-policy/:id",
     auth(["Admin", "Super_Admin"]),
@@ -43,6 +51,13 @@ settingsRouter.patch(
 settingsRouter.get(
     "/get-terms-and-conditions",
     SettingsController.getTermsConditions
+);
+
+settingsRouter.patch(
+    "/update-terms-and-conditions",
+    auth(["Admin", "Super_Admin"]),
+    validateRequest(SettingsValidations.settingsValidationSchema),
+    SettingsController.editTermsConditions
 );
 
 settingsRouter.patch(

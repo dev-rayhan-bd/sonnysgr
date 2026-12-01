@@ -4,6 +4,7 @@ import { StatusCodes } from 'http-status-codes';
 import { IJwtPayload } from '../../../../interface/jwt.interface';
 import { OrderItemModel, OrderModel } from '../Order.model';
 import { OrderInventorySubService } from './OrderInventorySubService';
+import { OrderNotificationSubService } from './OrderNotificationSubService';
 import OrderPaymentFacadeService from '../../OrderPayment/OrderPaymentFacadeService';
 import { REFUND_REASON } from '../../OrderPayment/OrderPayment.constant';
 import { runInTransaction } from '../../OrderPayment/OrderPayment.utils';
@@ -42,6 +43,7 @@ export class RetailerOrderFulfillmentSubService {
       $set: { orderStatus: ENUM_ORDER_STATUS.ACCEPTED },
     });
 
+    OrderNotificationSubService.accepted(orderItem);
     return orderItem;
   }
 
@@ -81,6 +83,8 @@ export class RetailerOrderFulfillmentSubService {
       $set: { orderStatus: ENUM_ORDER_STATUS.READY_FOR_PICKUP },
     });
 
+    // Carries the pickup deadline: the buyer has a window, not an open invitation
+    OrderNotificationSubService.readyForPickup(orderItem);
     return orderItem;
   }
 
@@ -120,6 +124,12 @@ export class RetailerOrderFulfillmentSubService {
       );
       if (parentOrder && parentOrder.buyerId) {
         RetailerOrderFulfillmentSubService.awardCompletionRewards(parentOrder.buyerId, orderItem.orderId);
+        // Only once the whole order is done, so a multi-store order says this just once
+        OrderNotificationSubService.completed(
+          parentOrder.buyerId,
+          orderItem.orderId,
+          parentOrder.orderNumber
+        );
       }
     }
 
@@ -222,7 +232,15 @@ export class RetailerOrderFulfillmentSubService {
       );
     }
 
-    const orderItem = await OrderItemModel.findById(outcome.orderItemId).lean();
+    const orderItem = await OrderItemModel.findById(outcome.orderItemId).lean<{
+      buyerId: mongoose.Types.ObjectId;
+      orderId: mongoose.Types.ObjectId;
+      productSnapshot?: { name?: string };
+    } | null>();
+    if (orderItem) {
+      OrderNotificationSubService.cancelledByStore(orderItem, reason, outcome.refund?.amount || 0);
+    }
+
     return {
       ...orderItem,
       cancelReason: reason,

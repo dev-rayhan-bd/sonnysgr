@@ -47,17 +47,56 @@ const completeBuyerProfileValidation = z.object({
     }),
 });
 
-const BuyerValidations = { 
-    getBuyerNearbyProductValidation,
-    completeBuyerProfileValidation
- };
-
 const applyReferralCodeValidation = z.object({
   body: z.object({
     referralCode: z.string().min(4, "Valid referral code is required"),
   }),
 });
 
-(BuyerValidations as any).applyReferralCodeValidation = applyReferralCodeValidation;
+/**
+ * POST /buyer/set-buyer-shoe-size takes the array itself as the body, e.g.
+ * `[{ "label": "US M", "size": 10 }]`. It was unvalidated, so anything the client sent
+ * reached the profile: a bare object, an empty array, `size: 0` or a negative size.
+ * The first entry also becomes the buyer's primary `shoeSize`, which drives size-match
+ * discovery, so a junk value quietly breaks their whole feed.
+ */
+const setBuyerShoeSizeValidation = z.object({
+  body: z
+    .array(
+      z.object({
+        label: z.string().trim().min(1, "label is required"),
+        size: z
+          .union([z.number(), z.string()])
+          .transform((value) => Number(value))
+          .refine(
+            (value) => Number.isFinite(value) && value > 0,
+            "size must be a number greater than 0"
+          )
+          // Covers US and UK numbering as well as EU, which runs into the high 40s
+          .refine((value) => value <= 60, "size is above the allowed maximum"),
+      }),
+      { message: "Body must be an array of { label, size } entries" }
+    )
+    .min(1, "At least one shoe size is required")
+    .max(20, "At most 20 shoe sizes can be saved"),
+});
+
+/** Same shape of gap: the body is a raw array of brand names, previously unchecked. */
+const addBuyerInterestedBrandsValidation = z.object({
+  body: z
+    .array(z.string().trim().min(1, "Brand name cannot be empty").max(60), {
+      message: "Body must be an array of brand names",
+    })
+    .min(1, "At least one brand is required")
+    .max(50, "At most 50 brands can be saved"),
+});
+
+const BuyerValidations = {
+    getBuyerNearbyProductValidation,
+    completeBuyerProfileValidation,
+    applyReferralCodeValidation,
+    setBuyerShoeSizeValidation,
+    addBuyerInterestedBrandsValidation
+ };
 
 export default BuyerValidations;

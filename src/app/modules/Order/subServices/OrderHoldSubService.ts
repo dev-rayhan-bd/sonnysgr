@@ -3,6 +3,7 @@ import AppError from "../../../errors/AppError";
 import { StatusCodes } from "http-status-codes";
 import { OrderItemModel, OrderModel } from "../Order.model";
 import { OrderInventorySubService } from "./OrderInventorySubService";
+import { OrderNotificationSubService } from "./OrderNotificationSubService";
 import OrderPaymentModel from "../../OrderPayment/OrderPayment.model";
 import { ORDER_PAYMENT_STATUS, ORDER_PAYMENT_TYPE } from "../../OrderPayment/OrderPayment.constant";
 import { runInTransaction } from "../../OrderPayment/OrderPayment.utils";
@@ -195,6 +196,8 @@ export class OrderHoldSubService {
         order._id
       ).catch(() => {});
 
+      OrderNotificationSubService.completed(order.buyerId, order._id, order.orderNumber);
+
       return {
         orderId: order._id,
         orderNumber: order.orderNumber,
@@ -236,7 +239,7 @@ export class OrderHoldSubService {
             { $set: { orderStatus: ENUM_ORDER_STATUS.CANCELLED } },
             { new: true, session }
           );
-          if (!order) return false;
+          if (!order) return null;
 
           const items = await OrderItemModel.find({
             orderId: order._id,
@@ -253,9 +256,17 @@ export class OrderHoldSubService {
             { $set: { depositForfeitedAt: new Date() } },
             { session }
           );
-          return true;
+          return {
+            buyerId: String(order.buyerId),
+            orderNumber: order.orderNumber as string | undefined,
+          };
         });
-        if (released) releasedCount++;
+
+        if (released) {
+          releasedCount++;
+          // The buyer is not in the store to find out: losing a deposit silently is the worst case
+          OrderNotificationSubService.holdExpired(released.buyerId, String(_id), released.orderNumber);
+        }
       } catch (error) {
         console.error(`[HOLD] failed to release expired hold ${_id}:`, error);
       }

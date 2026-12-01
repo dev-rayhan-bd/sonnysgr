@@ -34,6 +34,20 @@ const unfollowRetailerController = catchAsync(async (req, res) => {
     });
 });
 
+const unfollowUser = catchAsync(async (req, res) => {
+
+    const { user } = req as AuthRequest;
+
+    const result = await EngagementServices.unfollowUserService(user, req.params.id);
+
+    sendResponse(res, {
+        statusCode: 200,
+        success: true,
+        message: "User unfollowed successfully.",
+        data: result,
+    });
+});
+
 //follow user
 
 const followUser = catchAsync(async (req, res) => {
@@ -168,6 +182,7 @@ const EngagementController = {
     unfollowRetailerController,
 
     followUser,
+    unfollowUser,
     getNearbyUser,
     getAllFollower,
     getAllFollowing,

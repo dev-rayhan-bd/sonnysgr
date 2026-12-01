@@ -1,15 +1,20 @@
 import { model, models, Schema } from "mongoose";
 import { IFaq, IHelpAndSupport, IReport, ISettings } from "./Settings.interface";
 
-//help and support model
+/**
+ * Public "Contact us" form (POST /settings/submit-contact-us).
+ *
+ * This schema used to require buyerId, orderId, type and content — fields describing an
+ * order problem — while the route is unauthenticated and sends phone, email and description.
+ * Every submission therefore failed Mongoose validation and returned 400 to everyone.
+ * Order-linked problems are tickets and belong to the Support module, not here.
+ */
 const HelpAndSupportSchema = new Schema<IHelpAndSupport>({
-    buyerId: { type: Schema.Types.ObjectId, ref: "Buyer", required: true },
-    orderId: { type: Schema.Types.ObjectId, ref: "Order", required: true },
-    type: { type: String, required: true },
-    images: { type: [String], default: [] },
-    content: { type: String, required: true },
+    name: { type: String, default: "" },
+    phone: { type: String, required: true },
+    email: { type: String, required: true },
+    description: { type: String, required: true },
     status: { type: String, default: "open" },
-    isUrgent: { type: Boolean, default: false },
 }, { timestamps: true });
 
 const ReportSchema = new Schema<IReport>({

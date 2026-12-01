@@ -82,6 +82,8 @@ export const ENUM_PAYMENT_STATUS = {
   PARTIALLY_PAID: "Partially Paid",
   PAID: "Paid",
   FAILED: "Failed",
+  // An order cancelled before it was ever paid: nothing was attempted, so nothing failed
+  CANCELLED: "Cancelled",
   REFUNDED: "Refunded",
 };
 
@@ -94,6 +96,7 @@ export const ENUM_PAYMENT_METHOD = {
 export const ENUM_NOTIFICATION_TYPE = {
   NEW_ORDER: "NEW_ORDER",
   ORDER_ACCEPTED: "ORDER_ACCEPTED",
+  ORDER_READY_FOR_PICKUP: "ORDER_READY_FOR_PICKUP",
   ORDER_ON_THE_WAY: "ORDER_ON_THE_WAY",
   ORDER_COMPLETED: "ORDER_COMPLETED",
   ORDER_CONFIRMED: "ORDER_CONFIRMED",

@@ -30,12 +30,14 @@ BuyerRouter.post(
 BuyerRouter.post(
   "/set-buyer-shoe-size",
   auth(["Buyer"]),
+  validateRequest(BuyerValidations.setBuyerShoeSizeValidation),
   BuyerController.addSelectedShoeSizeController
 );
 
 BuyerRouter.post(
   "/add-buyer-interested-brands",
   auth(["Buyer"]),
+  validateRequest(BuyerValidations.addBuyerInterestedBrandsValidation),
   BuyerController.addBrandsOfInterestController
 );
 

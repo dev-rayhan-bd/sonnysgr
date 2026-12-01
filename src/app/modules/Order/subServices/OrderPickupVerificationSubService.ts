@@ -6,6 +6,7 @@ import { OrderItemModel, OrderModel } from '../Order.model';
 import { ENUM_ORDER_ITEM_STATUS, ENUM_ORDER_STATUS, ENUM_ORDER_TYPE } from '../../../../utilities/enum';
 import { RETAILER_ORDER_STAGE_STATUSES, generatePickupCode, normalisePickupCode } from '../Order.constant';
 import { RetailerOrderFulfillmentSubService } from './RetailerOrderFulfillmentSubService';
+import { OrderNotificationSubService } from './OrderNotificationSubService';
 
 /** Item statuses after which nothing is left to hand over. */
 const CLOSED_ITEM_STATUSES = [
@@ -104,6 +105,10 @@ export class OrderPickupVerificationSubService {
 
     if (order.buyerId) {
       RetailerOrderFulfillmentSubService.awardCompletionRewards(order.buyerId, order._id);
+      // A partially delivered order still has items out with other stores: stay quiet until it is done
+      if (orderStatus === ENUM_ORDER_STATUS.COMPLETED) {
+        OrderNotificationSubService.completed(order.buyerId, order._id, order.orderNumber);
+      }
     }
 
     return {

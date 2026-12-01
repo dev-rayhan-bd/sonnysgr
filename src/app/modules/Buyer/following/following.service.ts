@@ -3,6 +3,7 @@ import ApiError from "../../../../error/ApiError";
 import { FollowProductModel } from "../../Engagement/Engagement.model";
 import { ProductModel } from "../../Product/Product.model";
 import { buyerVisibleProductMatch } from "../../Product/Product.visibility";
+import escapeRegex from "../../../../utilities/escapeRegex";
 import QueryBuilder from "../../../builder/QueryBuilder";
 
 const addToFollowingService = async (
@@ -61,7 +62,7 @@ const getFollowingService = async (buyerId: string, query: Record<string, any>) 
 
   const hasBrandFilter = query.brand !== undefined && query.brand !== "";
   if (hasBrandFilter) {
-    productFilter.brand = { $regex: new RegExp(query.brand, "i") };
+    productFilter.brand = { $regex: escapeRegex(query.brand), $options: "i" };
   }
 
   const hasTypeFilter = query.type !== undefined && query.type !== "";
@@ -72,7 +73,7 @@ const getFollowingService = async (buyerId: string, query: Record<string, any>) 
     } else if (/cloth/i.test(productType)) {
       productType = "Clothing";
     }
-    productFilter.type = { $regex: new RegExp(productType, "i") };
+    productFilter.type = { $regex: escapeRegex(productType), $options: "i" };
   }
 
   // Use QueryBuilder to filter and search on ProductModel

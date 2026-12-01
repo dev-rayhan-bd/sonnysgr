@@ -3,6 +3,7 @@ import { PairsModel } from "../Pairs.model";
 import { IJwtPayload } from "../../../../interface/jwt.interface";
 import AppError from "../../../errors/AppError";
 import { StatusCodes } from "http-status-codes";
+import escapeRegex from "../../../../utilities/escapeRegex";
 
 export class PairsQuerySubService {
   /**
@@ -17,7 +18,7 @@ export class PairsQuerySubService {
     const filter: any = { resellerId: resellerObjectId };
 
     if (query.brand) {
-      filter.brand = { $regex: query.brand, $options: "i" };
+      filter.brand = { $regex: escapeRegex(query.brand), $options: "i" };
     }
     if (query.status) {
       filter.productStatus = query.status;
@@ -27,9 +28,9 @@ export class PairsQuerySubService {
     }
     if (query.searchTerm) {
       filter.$or = [
-        { name: { $regex: query.searchTerm, $options: "i" } },
-        { brand: { $regex: query.searchTerm, $options: "i" } },
-        { styleCode: { $regex: query.searchTerm, $options: "i" } },
+        { name: { $regex: escapeRegex(query.searchTerm), $options: "i" } },
+        { brand: { $regex: escapeRegex(query.searchTerm), $options: "i" } },
+        { styleCode: { $regex: escapeRegex(query.searchTerm), $options: "i" } },
       ];
     }
 
@@ -117,7 +118,7 @@ export class PairsQuerySubService {
     };
 
     if (query.brand) {
-      matchConditions.brand = { $regex: query.brand, $options: "i" };
+      matchConditions.brand = { $regex: escapeRegex(query.brand), $options: "i" };
     }
     if (query.condition) {
       matchConditions.condition = query.condition;
@@ -132,9 +133,9 @@ export class PairsQuerySubService {
     }
     if (query.searchTerm) {
       matchConditions.$or = [
-        { name: { $regex: query.searchTerm, $options: "i" } },
-        { brand: { $regex: query.searchTerm, $options: "i" } },
-        { styleCode: { $regex: query.searchTerm, $options: "i" } },
+        { name: { $regex: escapeRegex(query.searchTerm), $options: "i" } },
+        { brand: { $regex: escapeRegex(query.searchTerm), $options: "i" } },
+        { styleCode: { $regex: escapeRegex(query.searchTerm), $options: "i" } },
       ];
     }
 

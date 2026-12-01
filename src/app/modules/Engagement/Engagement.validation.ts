@@ -25,9 +25,19 @@ const validateLatLongTofilterNearbyUsers = z.object({
     }),
 });
 
-const EngagementValidations = { 
+const objectIdParam = z.object({
+    params: z.object({
+        id: z.string().regex(/^[0-9a-fA-F]{24}$/, "A valid 24-character ID is required"),
+    }),
+});
+
+const EngagementValidations = {
     addToWishListValidation ,
-    validateLatLongTofilterNearbyUsers
+    validateLatLongTofilterNearbyUsers,
+    // The routes referenced this name while it did not exist, so the guards stayed commented out
+    followRetailerZodSchema: objectIdParam,
+    followUserZodSchema: objectIdParam,
+    idParamZodSchema: objectIdParam
 };
 
 export default EngagementValidations;

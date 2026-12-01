@@ -8,6 +8,7 @@ import deleteOldFile from "../../../utilities/deleteFile";
 import { IJwtPayload } from "../../../interface/jwt.interface";
 import AuthModel from "../auth/auth.model";
 import BuyerModel from "../Buyer/Buyer.model";
+import escapeRegex from "../../../utilities/escapeRegex";
 import { IBuyer } from "../Buyer/Buyer.interface";
 import AuthServices from "../auth/auth.service";
 
@@ -43,8 +44,8 @@ const getAllUserService = async (query: Record<string, unknown>) => {
   if (searchText) {
     const users = await BuyerModel.find({
       $or: [
-        { name: { $regex: searchText, $options: "i" } },
-        { email: { $regex: searchText, $options: "i" } },
+        { name: { $regex: escapeRegex(searchText), $options: "i" } },
+        { email: { $regex: escapeRegex(searchText), $options: "i" } },
       ],
     })
       .populate({ path: "auth", select: "isBlocked" })

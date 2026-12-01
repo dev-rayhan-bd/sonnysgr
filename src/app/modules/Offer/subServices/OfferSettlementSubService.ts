@@ -28,7 +28,9 @@ export class OfferSettlementSubService {
   ) {
     const { profileId } = userDetails;
     const storeObjectId = new mongoose.Types.ObjectId(profileId);
-    const code = String(payload.dropoffVerificationCode || "").trim().toUpperCase();
+    const raw = String(payload.dropoffVerificationCode || "").trim().toUpperCase();
+    // Codes are issued as GS-DROP-123456; accept the bare six digits the store may read off the screen
+    const code = /^[0-9]{6}$/.test(raw) ? `GS-DROP-${raw}` : raw;
 
     if (!code) {
       throw new AppError(StatusCodes.BAD_REQUEST, "Drop-off verification code is required.");
@@ -37,7 +39,9 @@ export class OfferSettlementSubService {
     const queryFilter: any = {
       buyerStoreId: storeObjectId,
       status: "Accepted",
-      dropoffVerificationCode: { $regex: new RegExp(`^${code}$`, "i") },
+      // Exact match, never a regex: interpolating the code into RegExp let a store send ".*"
+      // and settle any of its own accepted deals without the seller ever dropping the pair off.
+      dropoffVerificationCode: code,
     };
 
     if (payload.offerId) {

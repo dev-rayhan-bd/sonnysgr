@@ -6,6 +6,7 @@ import { IJwtPayload } from "../../../../interface/jwt.interface";
 import AppError from "../../../errors/AppError";
 import { StatusCodes } from "http-status-codes";
 import { getIO } from "../../../utils/socket";
+import escapeRegex from "../../../../utilities/escapeRegex";
 
 export class LockerCommunitySubService {
   /**
@@ -94,7 +95,7 @@ export class LockerCommunitySubService {
     };
 
     if (query.brand) {
-      matchLocker.brand = { $regex: query.brand, $options: "i" };
+      matchLocker.brand = { $regex: escapeRegex(query.brand), $options: "i" };
     }
     if (query.size) {
       matchLocker.size = query.size;
@@ -145,8 +146,8 @@ export class LockerCommunitySubService {
       pipeline.push({
         $match: {
           $or: [
-            { "collector.name": { $regex: query.searchTerm, $options: "i" } },
-            { "collector.address": { $regex: query.searchTerm, $options: "i" } },
+            { "collector.name": { $regex: escapeRegex(query.searchTerm), $options: "i" } },
+            { "collector.address": { $regex: escapeRegex(query.searchTerm), $options: "i" } },
           ],
         },
       });
@@ -155,7 +156,7 @@ export class LockerCommunitySubService {
     if (query.city) {
       pipeline.push({
         $match: {
-          "collector.address": { $regex: query.city, $options: "i" },
+          "collector.address": { $regex: escapeRegex(query.city), $options: "i" },
         },
       });
     }

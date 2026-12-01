@@ -4,6 +4,7 @@ import { StatusCodes } from "http-status-codes";
 import { IJwtPayload } from "../../../../interface/jwt.interface";
 import RetailerModel from "../../Retailer/Retailer.model";
 import BuyerModel from "../Buyer.model";
+import escapeRegex from "../../../../utilities/escapeRegex";
 
 /**
  * Sub-Service dedicated to GoSNKR's Core USP: Hyper-Local Size-Match & Map Discovery
@@ -59,7 +60,7 @@ export class BuyerSizeMatchDiscoverySubService {
     };
 
     if (query.brand) {
-      productMatch.brand = { $regex: String(query.brand), $options: "i" };
+      productMatch.brand = { $regex: escapeRegex(query.brand), $options: "i" };
     }
     if (query.minPrice || query.maxPrice) {
       productMatch.price = {};

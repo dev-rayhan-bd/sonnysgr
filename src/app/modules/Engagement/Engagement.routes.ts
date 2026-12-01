@@ -12,15 +12,15 @@ const EngagementRouter = express.Router();
 EngagementRouter.post(
     "/follow-retailer/:id",
     authorizeUser,
-    // validateRequest(EngagementValidations.followRetailerZodSchema),
-    EngagementController.followRetailerController   
+    validateRequest(EngagementValidations.followRetailerZodSchema),
+    EngagementController.followRetailerController
 );
 
-EngagementRouter.post( 
+EngagementRouter.post(
     "/unfollow-retailer/:id",
     authorizeUser,
-    // validateRequest(EngagementValidations.followRetailerZodSchema),
-    EngagementController.unfollowRetailerController   
+    validateRequest(EngagementValidations.followRetailerZodSchema),
+    EngagementController.unfollowRetailerController
 );
 
 //follow user
@@ -28,8 +28,16 @@ EngagementRouter.post(
 EngagementRouter.post(
     "/follow-user/:id",
     authorizeUser,
-    // validateRequest(EngagementValidations.addToWishListValidation),
-    EngagementController.followUser   
+    validateRequest(EngagementValidations.followUserZodSchema),
+    EngagementController.followUser
+);
+
+// Undo a user follow (the locker's follow-collector toggle writes the same relationship)
+EngagementRouter.post(
+    "/unfollow-user/:id",
+    authorizeUser,
+    validateRequest(EngagementValidations.followUserZodSchema),
+    EngagementController.unfollowUser
 );
 
 EngagementRouter.get(
@@ -56,6 +64,7 @@ EngagementRouter.get(
 EngagementRouter.post(
     "/get-follow-user-details/:id",
     authorizeUser,
+    validateRequest(EngagementValidations.idParamZodSchema),
     EngagementController.getFollowUserDetailsController
 );
 

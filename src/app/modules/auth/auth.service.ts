@@ -118,7 +118,10 @@ const registerWithEmailService = async (payload: any) => {
       email: email.toLowerCase(),
       name,
     };
-    if (userType === ENUM_USER_Type.RETAILER || userType === ENUM_USER_Type.RESELLER) {
+    // Only stores go through admin review (Module 19.2). Resellers do not: their model
+    // defaults isApproved to true, and forcing false here hid every new reseller from the
+    // sourcing list, which filters on isApproved.
+    if (userType === ENUM_USER_Type.RETAILER) {
       profilePayload.isApproved = false;
     }
 

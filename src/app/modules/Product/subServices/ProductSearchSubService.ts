@@ -4,6 +4,7 @@ import AppError from '../../../errors/AppError';
 import { IJwtPayload } from '../../../../interface/jwt.interface';
 import { ProductModel, RecentSearchModel } from '../Product.model';
 import { approvedStoreMatch, buyerVisibleProductMatch } from '../Product.visibility';
+import escapeRegex from '../../../../utilities/escapeRegex';
 
 /**
  * Sub-Service dedicated to Product Full-Text Searching, Trending & Search History
@@ -16,7 +17,9 @@ export class ProductSearchSubService {
     userDetails: IJwtPayload,
     query: Record<string, unknown>
   ) {
-    const search = ((query.searchtext || query.search || query.searchTerm) as string)?.trim();
+    const rawSearch = ((query.searchtext || query.search || query.searchTerm) as string)?.trim();
+    // Escaped once here because it feeds the four $regex fields below
+    const search = rawSearch ? escapeRegex(rawSearch) : rawSearch;
     const type = query.type as string;
 
     const filter: Record<string, any> = { ...(await buyerVisibleProductMatch()) };
@@ -27,7 +30,7 @@ export class ProductSearchSubService {
         { brand: { $regex: search, $options: 'i' } },
         { styleCode: { $regex: search, $options: 'i' } },
         { 'sneakerAttributes.colorway': { $regex: search, $options: 'i' } },
-        { 'variant.size': search },
+        { 'variant.size': rawSearch },
       ];
 
       // Save to recent searches asynchronously for buyers

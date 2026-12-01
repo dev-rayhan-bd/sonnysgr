@@ -12,21 +12,25 @@ const followRetailerService = async (userDetails: IJwtPayload ,retailerId: strin
 
     const { profileId } = userDetails;
 
-    // Check if the follow relationship already exists
-    const existingFollow = await FollowModel.findOne({ buyerId: profileId, retailerId }).lean();
+    // Following a store that does not exist would leave an orphan row behind a count
+    // that never moves, because the $inc below silently matches nothing.
+    const retailer = await RetailerModel.findById(retailerId).select("_id").lean();
 
-    if (existingFollow) {
-        throw new ApiError(400, "You are still following this retailer.");
+    if (!retailer) {
+        throw new ApiError(404, "Retailer not found.");
     }
 
-    // Create a new follow relationship
-    const newFollow = new FollowModel({
-        buyerId: profileId,
-        retailerId,
-    });
+    // The upsert itself decides whether this is a new follow. Checking first and then
+    // saving let two taps in flight both pass the check and both increment the count.
+    const result = await FollowModel.updateOne(
+        { buyerId: profileId, retailerId },
+        { $setOnInsert: { buyerId: profileId, retailerId, createdAt: new Date() } },
+        { upsert: true }
+    );
 
-    
-    await newFollow.save();
+    if (!result.upsertedCount) {
+        throw new ApiError(400, "You are already following this retailer.");
+    }
 
     //increment the followers count of the retailer
     await RetailerModel.findByIdAndUpdate(retailerId, { $inc: { followersCount: 1 } });
@@ -38,22 +42,23 @@ const followRetailerService = async (userDetails: IJwtPayload ,retailerId: strin
 const unfollowRetailerService = async (userDetails: IJwtPayload ,retailerId: string) => {
     
     const { profileId } = userDetails;
-    
-    // Check if the follow relationship exists
-    const existingFollow = await FollowModel.findOne({ buyerId: profileId, retailerId });
-    
-    if (!existingFollow) {
+
+    // The delete is the claim: only the request that actually removed the row goes on to
+    // decrement. Reading first and then deleting let a double tap decrement twice.
+    const { deletedCount } = await FollowModel.deleteOne({ buyerId: profileId, retailerId });
+
+    if (!deletedCount) {
         throw new ApiError(400, "You are not following this retailer.");
     }
-    
-    // Remove the follow relationship
-    await FollowModel.deleteOne({ buyerId: profileId, retailerId });
-    
-    // Decrement the followers count of the retailer
-    await RetailerModel.findByIdAndUpdate(retailerId, { $inc: { followersCount: -1 } });
-    
+
+    // Guarded by followersCount > 0 so any count that already drifted cannot go negative
+    await RetailerModel.updateOne(
+        { _id: retailerId, followersCount: { $gt: 0 } },
+        { $inc: { followersCount: -1 } }
+    );
+
     return null;
-    
+
 }
 
 
@@ -79,6 +84,13 @@ const followUserService = async (userDetails: IJwtPayload ,receiverId: string) =
       400,
       "Invalid user id"
     );
+  }
+
+  // Mirrors the locker collector flow: do not let a follow point at a buyer who is not there
+  const targetBuyer = await BuyerModel.findById(receiverId).select("_id").lean();
+
+  if (!targetBuyer) {
+    throw new ApiError(404, "User not found.");
   }
 
   // Check existing follow relationship
@@ -108,6 +120,32 @@ const followUserService = async (userDetails: IJwtPayload ,receiverId: string) =
   });
 
   return follow;
+};
+
+/**
+ * Undo a user follow.
+ *
+ * `follow-user` shipped without this, so a follow made here could only be undone through
+ * the locker's follow-collector toggle, which writes the same FollowUserModel.
+ */
+const unfollowUserService = async (userDetails: IJwtPayload, receiverId: string) => {
+
+  const { profileId } = userDetails;
+
+  if (!mongoose.Types.ObjectId.isValid(receiverId)) {
+    throw new ApiError(400, "Invalid user id");
+  }
+
+  const { deletedCount } = await FollowUserModel.deleteOne({
+    senderId: profileId,
+    receiverId,
+  });
+
+  if (!deletedCount) {
+    throw new ApiError(400, "You are not following this user.");
+  }
+
+  return null;
 };
 
 const getNearbyUser = async (query: Record<string,unknown>) => {
@@ -342,6 +380,7 @@ const EngagementServices = {
     unfollowRetailerService ,
 
     followUserService,
+    unfollowUserService,
     getNearbyUser,
     getAllFollower,
     getAllFollowingUser,

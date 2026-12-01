@@ -107,27 +107,36 @@ const resolveTicket = async (ticketId: string, adminId: string, payload: any) =>
         throw new ApiError(400, "refundAmount is required for a partial refund.");
       }
 
-      const order = await OrderModel.findById(ticket.orderId).session(session);
-      if (!order) {
+      // A general ticket carries no orderId, so there is nothing to refund. Previously this
+      // ran findById(undefined), got null and threw 404, leaving such a ticket impossible to
+      // resolve. Only a ticket with a real order goes down the refund path; the rest are
+      // resolved on their own terms and simply record no refund.
+      const order = ticket.orderId
+        ? await OrderModel.findById(ticket.orderId).session(session)
+        : null;
+
+      if (ticket.orderId && !order) {
         throw new ApiError(404, "Associated order not found for refund processing");
       }
 
-      // Queue the refund in this transaction (outbox); Stripe is called after commit.
-      // refundKey per ticket: resolving the same ticket twice can never refund twice.
-      const queued = await OrderPaymentFacadeService.queueRefund({
-        orderId: order._id,
-        amount: ticket.desiredResolution === "Partial refund" ? Number(payload.refundAmount) : undefined,
-        reason: REFUND_REASON.DISPUTE_RESOLUTION,
-        refundKey: `dispute:${ticket._id}`,
-        session,
-      });
+      if (order) {
+        // Queue the refund in this transaction (outbox); Stripe is called after commit.
+        // refundKey per ticket: resolving the same ticket twice can never refund twice.
+        const queued = await OrderPaymentFacadeService.queueRefund({
+          orderId: order._id,
+          amount: ticket.desiredResolution === "Partial refund" ? Number(payload.refundAmount) : undefined,
+          reason: REFUND_REASON.DISPUTE_RESOLUTION,
+          refundKey: `dispute:${ticket._id}`,
+          session,
+        });
 
-      if (queued) {
-        refundPaymentId = queued.paymentId;
-        // Recorded on the ticket so the admin refunds ledger can list it
-        ticket.refundAmount = queued.amount;
-        ticket.refundReference = queued.refundKey;
-        ticket.refundedAt = new Date();
+        if (queued) {
+          refundPaymentId = queued.paymentId;
+          // Recorded on the ticket so the admin refunds ledger can list it
+          ticket.refundAmount = queued.amount;
+          ticket.refundReference = queued.refundKey;
+          ticket.refundedAt = new Date();
+        }
       }
     }
 

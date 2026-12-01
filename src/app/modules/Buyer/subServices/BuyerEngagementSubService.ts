@@ -6,6 +6,7 @@ import { ProductModel } from "../../Product/Product.model";
 import RetailerModel from "../../Retailer/Retailer.model";
 import QueryBuilder from "../../../builder/QueryBuilder";
 import { approvedStoreMatch, keepApprovedStores } from "../../Product/Product.visibility";
+import escapeRegex from "../../../../utilities/escapeRegex";
 import { ENUM_PRODUCT_AVAILABILITY } from "../../../../utilities/enum";
 import AppError from "../../../errors/AppError";
 import { StatusCodes } from "http-status-codes";
@@ -99,9 +100,15 @@ export class BuyerEngagementSubService {
       return { followedBrandProduct: [] };
     }
 
+    // Buyers follow "Nike" while stores list "nike", so an exact $in matched nothing.
+    // Anchored + escaped: a case-insensitive equality, not a substring or a pattern.
+    const brandMatchers = brands.map(
+      (brand: string) => new RegExp(`^${escapeRegex(brand)}$`, "i")
+    );
+
     const products = await ProductModel.find({
       ...(await approvedStoreMatch()),
-      brand: { $in: brands },
+      brand: { $in: brandMatchers },
       availability: { $in: [ENUM_PRODUCT_AVAILABILITY.ACTIVE, ENUM_PRODUCT_AVAILABILITY.LOW_STOCK] },
     })
       .select("name brand price images availability variant styleCode sneakerAttributes")

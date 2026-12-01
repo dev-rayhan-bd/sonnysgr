@@ -13,7 +13,9 @@ const allRoles = ["Buyer", "Retailer", "Reseller", "Super_Admin"];
 LockerRouter.post(
   "/add-item",
   auth(["Buyer"]),
+  // Multer first: the form fields only exist on req.body once it has parsed the multipart body
   uploadPairImage.array("images", 10),
+  validateRequest(LockerValidations.addLockerItemValidation),
   LockerController.addSneakerToLocker
 );
 
@@ -74,6 +76,7 @@ LockerRouter.get(
 LockerRouter.get(
   "/:id",
   authorizeUser,
+  validateRequest(LockerValidations.lockerItemParamValidation),
   LockerController.getSingleLockerItem
 );
 
@@ -82,6 +85,7 @@ LockerRouter.patch(
   "/:id",
   auth(["Buyer"]),
   uploadPairImage.array("images", 10),
+  validateRequest(LockerValidations.updateLockerItemValidation),
   LockerController.updateLockerItem
 );
 
@@ -97,6 +101,7 @@ LockerRouter.patch(
 LockerRouter.delete(
   "/:id",
   auth(["Buyer"]),
+  validateRequest(LockerValidations.lockerItemParamValidation),
   LockerController.deleteLockerItem
 );
 

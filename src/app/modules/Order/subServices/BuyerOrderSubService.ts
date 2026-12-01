@@ -3,9 +3,9 @@ import { OrderItemModel, OrderModel } from '../Order.model';
 import QueryBuilder from '../../../builder/QueryBuilder';
 import AppError from '../../../errors/AppError';
 import { StatusCodes } from 'http-status-codes';
-import { ENUM_NOTIFICATION_TYPE, ENUM_ORDER_ITEM_STATUS, ENUM_ORDER_STATUS } from '../../../../utilities/enum';
-import notification from '../../../../helper/notification';
+import { ENUM_ORDER_ITEM_STATUS, ENUM_ORDER_STATUS } from '../../../../utilities/enum';
 import { OrderInventorySubService } from './OrderInventorySubService';
+import { OrderNotificationSubService } from './OrderNotificationSubService';
 import OrderPaymentFacadeService from '../../OrderPayment/OrderPaymentFacadeService';
 import OrderPaymentModel from '../../OrderPayment/OrderPayment.model';
 import { HOLD_DEPOSIT_RULES, REFUND_REASON } from '../../OrderPayment/OrderPayment.constant';
@@ -214,16 +214,12 @@ export class BuyerOrderSubService {
       );
     }
 
-    notification.createNotification({
-      toId: outcome.order.buyerId.toString(),
-      toModel: 'Buyer',
-      title: 'Your order has been cancelled.',
-      description: reason ? `Order cancelled. Reason: ${reason}` : 'Your order has been cancelled successfully.',
-      type: ENUM_NOTIFICATION_TYPE.ORDER_CANCELLED,
-      referenceId: outcome.order._id,
-      referenceModel: 'Order',
-      metadata: {},
-    }).catch(() => {});
+    OrderNotificationSubService.cancelledByBuyer(
+      outcome.order.buyerId,
+      outcome.order._id,
+      reason,
+      outcome.refund?.amount || 0
+    );
 
     return {
       orderId: outcome.order._id,

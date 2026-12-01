@@ -53,8 +53,8 @@ export class OfferFacadeService {
     return await OfferQuerySubService.getInboundOffers(userDetails, query);
   }
 
-  static async getOfferDetailsById(offerId: string) {
-    return await OfferQuerySubService.getOfferDetailsById(offerId);
+  static async getOfferDetailsById(userDetails: IJwtPayload, offerId: string) {
+    return await OfferQuerySubService.getOfferDetailsById(userDetails, offerId);
   }
 }
 

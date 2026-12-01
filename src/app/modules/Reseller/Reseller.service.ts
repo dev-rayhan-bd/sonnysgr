@@ -6,6 +6,7 @@ import {  ENUM_PAIR_REQUEST_STATUS, ENUM_USER_Type } from "../../../utilities/en
 import AuthModel from "../auth/auth.model";
 import { PairRequestModel, PairsModel } from "../Pairs/Pairs.model";
 import ResellerModel from "./Reseller.model";
+import escapeRegex from "../../../utilities/escapeRegex";
 
 const resellerHomePageStatDataService = async (userDetails: IJwtPayload) => {
     const {profileId} = userDetails;
@@ -204,8 +205,8 @@ const getAllResellerService = async (query: Record<string,unknown>) => {
     if(searchText){
         const users = await ResellerModel.find({
              $or: [
-                    { name: { $regex: searchText, $options: "i" } },
-                    { email: { $regex: searchText, $options: "i" } },
+                    { name: { $regex: escapeRegex(searchText), $options: "i" } },
+                    { email: { $regex: escapeRegex(searchText), $options: "i" } },
                 ]
         }) .populate({path: "auth", select:"isBlocked"}).lean();
 

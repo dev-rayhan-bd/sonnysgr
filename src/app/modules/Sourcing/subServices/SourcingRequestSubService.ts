@@ -8,6 +8,7 @@ import { StatusCodes } from "http-status-codes";
 import DemandEventModel from "../../Demand/Demand.model";
 import { ChatFacadeService } from "../../Chat/ChatFacadeService";
 import { getIO } from "../../../utils/socket";
+import escapeRegex from "../../../../utilities/escapeRegex";
 
 export class SourcingRequestSubService {
   /**
@@ -115,7 +116,7 @@ export class SourcingRequestSubService {
     };
 
     if (query.brand) {
-      matchConditions.brand = { $regex: query.brand, $options: "i" };
+      matchConditions.brand = { $regex: escapeRegex(query.brand), $options: "i" };
     }
     if (query.size) {
       matchConditions.size = query.size;

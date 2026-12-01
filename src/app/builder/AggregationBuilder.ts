@@ -1,8 +1,7 @@
 import { Model, PipelineStage, Types } from "mongoose";
+import escapeRegex from "../../utilities/escapeRegex";
 
 type FilterCast = "string" | "boolean" | "number" | "objectId";
-
-const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
  * Aggregation-pipeline equivalent of QueryBuilder (AGENTS.md §5) for list endpoints
