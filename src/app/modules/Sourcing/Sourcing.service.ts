@@ -7,6 +7,29 @@ import { PairsModel } from "../Pairs/Pairs.model";
 /**
  * Helper to dynamically enrich a Reseller profile with trust status and trust count.
  */
+/**
+ * Strip a reseller's private contact details and blur their exact coordinates.
+ * Sourcing is a B2B browse view: a retailer needs a rough location to source
+ * locally, but never the reseller's email, phone, login or payout details.
+ */
+const sanitizeResellerForSourcing = (reseller: any) => {
+  const { email, phone, auth, payoutSettings, __v, ...safe } = reseller;
+
+  if (safe.location?.coordinates) {
+    safe.location = {
+      type: "Point",
+      coordinates: safe.location.coordinates.map((c: number) => Math.round(c * 100) / 100),
+    };
+  }
+
+  if (safe.address) {
+    const parts = String(safe.address).split(",");
+    safe.address = parts.length > 1 ? parts.slice(-2).join(",").trim() : "Local Area";
+  }
+
+  return safe;
+};
+
 const enrichResellerProfile = async (reseller: any, retailerId: string) => {
   if (!reseller) return reseller;
   const resellerIdStr = reseller._id.toString();
@@ -23,7 +46,7 @@ const enrichResellerProfile = async (reseller: any, retailerId: string) => {
   });
 
   return {
-    ...reseller,
+    ...sanitizeResellerForSourcing(reseller),
     trustCount,
     trustStatus: personalTrust ? "Trusted" : "Normal",
   };

@@ -544,6 +544,16 @@ const retailerAcceptPairRequest = async (
     throw new ApiError(400, "Only a countered pair request can be accepted by the retailer.");
   }
 
+  // The retailer may only accept an offer the reseller put on the table. Accepting
+  // your own last counter would close the deal without the other side ever agreeing.
+  const lastOffer = pairRequest.offerHistory?.[pairRequest.offerHistory.length - 1];
+  if (lastOffer?.offeredBy !== ENUM_USER_Type.RESELLER) {
+    throw new ApiError(
+      400,
+      "You cannot accept your own counter offer. Wait for the reseller to respond.",
+    );
+  }
+
   const pair = await PairsModel.findById(pairRequest.pairId);
   if (!pair) {
     throw new ApiError(404, "Pair not found.");
@@ -646,6 +656,18 @@ const acceptPairRequest = async (
 
     if (pairRequest?.status === ENUM_PAIR_REQUEST_STATUS.CANCELLED) {
       throw new ApiError(400, "You can not accept a already cancelled request.");
+    }
+
+    // Mirror of the retailer-accept rule: the reseller may only accept an offer the
+    // retailer put on the table, never their own last counter.
+    if (pairRequest?.status === ENUM_PAIR_REQUEST_STATUS.COUNTER) {
+      const lastOffer = pairRequest.offerHistory?.[pairRequest.offerHistory.length - 1];
+      if (lastOffer?.offeredBy === ENUM_USER_Type.RESELLER) {
+        throw new ApiError(
+          400,
+          "You cannot accept your own counter offer. Wait for the retailer to respond.",
+        );
+      }
     }
 
     //check before accept that the stock is available
@@ -784,28 +806,44 @@ const acceptPairRequest = async (
   return productRequest;
 };
 
+/** Map a caller onto their Reseller profile id, whether the token carries the profile or the auth id. */
+const resolveResellerId = async (userDetails: IJwtPayload) => {
+  const { profileId, authId } = userDetails;
+
+  const resellerProfile = await ResellerModel.findById(profileId);
+  if (resellerProfile) return profileId;
+
+  const resellerByAuth = await ResellerModel.findOne({ auth: authId || profileId });
+  return resellerByAuth ? resellerByAuth._id.toString() : profileId;
+};
+
+/**
+ * A pair request has two parties: the retailer who raised it and the reseller
+ * who owns the pair. Both may withdraw or decline it, so check the caller
+ * against both sides rather than assuming they are the reseller.
+ */
+const isPairRequestParty = (
+  userDetails: IJwtPayload,
+  pairRequest: any,
+  resolvedResellerId: string,
+) =>
+  pairRequest.resellerId?.toString() === resolvedResellerId?.toString() ||
+  pairRequest.retailerId?.toString() === userDetails.profileId?.toString();
+
 const cancelPairRequest = async (
   userDetails: IJwtPayload,
   pairRequestId: string,
 ) => {
   const { profileId, authId, role } = userDetails;
 
-  // Resolve reseller profile ID
-  let resolvedResellerId = profileId;
-  const resellerProfile = await ResellerModel.findById(profileId);
-  if (!resellerProfile) {
-    const resellerByAuth = await ResellerModel.findOne({ auth: authId || profileId });
-    if (resellerByAuth) {
-      resolvedResellerId = resellerByAuth._id.toString();
-    }
-  }
+  const resolvedResellerId = await resolveResellerId(userDetails);
 
   // 1. Try finding in PairRequestModel first
   const pairRequest = await PairRequestModel.findById(pairRequestId);
 
   if (pairRequest) {
-    if (pairRequest.resellerId.toString() !== resolvedResellerId.toString()) {
-      throw new ApiError(403, "You can not reject this pair request.");
+    if (!isPairRequestParty(userDetails, pairRequest, resolvedResellerId)) {
+      throw new ApiError(403, "You can not cancel this pair request.");
     }
 
     if (pairRequest?.status === ENUM_PAIR_REQUEST_STATUS.CANCELLED) {
@@ -950,21 +988,13 @@ const rejectPairRequest = async (
 ) => {
   const { profileId, authId, role } = userDetails;
 
-  // Resolve reseller profile ID
-  let resolvedResellerId = profileId;
-  const resellerProfile = await ResellerModel.findById(profileId);
-  if (!resellerProfile) {
-    const resellerByAuth = await ResellerModel.findOne({ auth: authId || profileId });
-    if (resellerByAuth) {
-      resolvedResellerId = resellerByAuth._id.toString();
-    }
-  }
+  const resolvedResellerId = await resolveResellerId(userDetails);
 
   // 1. Try finding in PairRequestModel first
   const pairRequest = await PairRequestModel.findById(pairRequestId);
 
   if (pairRequest) {
-    if (pairRequest.resellerId.toString() !== resolvedResellerId.toString()) {
+    if (!isPairRequestParty(userDetails, pairRequest, resolvedResellerId)) {
       throw new ApiError(403, "You can not reject this pair request.");
     }
 

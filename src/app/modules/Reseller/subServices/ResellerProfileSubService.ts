@@ -124,12 +124,9 @@ export class ResellerProfileSubService {
       throw new AppError(StatusCodes.NOT_FOUND, "Reseller profile not found");
     }
 
-    // Mark profile as complete when name + location are set
-    const hasName = !!(updatedReseller as any).name;
-    const hasLocation = !!(updatedReseller as any).location?.coordinates?.length;
-    if (hasName && hasLocation) {
-      await AuthModel.findByIdAndUpdate(user.authId, { $set: { isProfileCompleted: true } });
-    }
+    // A successful profile update clears the post-login "complete profile" gate,
+    // matching how the Buyer, Retailer and auth profile endpoints behave.
+    await AuthModel.findByIdAndUpdate(user.authId, { $set: { isProfileCompleted: true } });
 
     return updatedReseller;
   }

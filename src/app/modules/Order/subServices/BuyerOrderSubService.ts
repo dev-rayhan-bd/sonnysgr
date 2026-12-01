@@ -146,7 +146,7 @@ export class BuyerOrderSubService {
       }
 
       if (order.orderStatus === ENUM_ORDER_STATUS.PENDING_PAYMENT) {
-        await OrderPaymentFacadeService.cancelUnpaidOrderInTx(order, session);
+        await OrderPaymentFacadeService.cancelUnpaidOrderInTx(order, session, "Buyer", reason);
         const payment = await OrderPaymentModel.findOne({ orderId: order._id })
           .sort({ createdAt: -1 })
           .select('stripeSessionId')

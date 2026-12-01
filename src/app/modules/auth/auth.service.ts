@@ -855,7 +855,9 @@ const resetPasswordService = async (payload: IResetPassword) => {
 const getMyProfileService = async (userDetails: JwtPayload) => {
   const { authId } = userDetails;
 
-  const user = await AuthModel.findById(authId).select("-password").populate("profile");
+  const user = await AuthModel.findById(authId)
+    .select("-password -verificationCode -verificationCodeExpiresAt -__v")
+    .populate("profile");
   if (!user) {
     throw new ApiError(404, "User profile not found");
   }
@@ -928,7 +930,7 @@ const updateMyProfileService = async (
   }
 
   const updatedUser = await AuthModel.findById(authId)
-    .select("-password")
+    .select("-password -verificationCode -verificationCodeExpiresAt -__v")
     .populate("profile");
 
   return updatedUser;

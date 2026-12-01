@@ -47,9 +47,24 @@ app.use((err: any, req: express.Request, res: express.Response, next: express.Ne
 app.use(cookieParser());
 app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
 
+const allowedOrigins = [
+  'https://admin.gosnkr.com',
+  'https://api.gosnkr.com',
+  'http://localhost:3000',
+  'http://localhost:5173',
+  'http://10.10.28.81:5007',
+];
+
 app.use(
   cors({
-    origin: '*',
+    origin: (origin, callback) => {
+      // Allow requests with no origin (mobile apps, Postman, server-to-server)
+      if (!origin || allowedOrigins.includes(origin)) {
+        callback(null, true);
+      } else {
+        callback(new Error(`CORS: origin ${origin} not allowed`));
+      }
+    },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
   }),

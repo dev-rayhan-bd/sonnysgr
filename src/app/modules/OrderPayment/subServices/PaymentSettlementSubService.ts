@@ -182,7 +182,12 @@ export class PaymentSettlementSubService {
     return order.orderStatus === ENUM_ORDER_STATUS.PLACED && order.paymentStatus === ENUM_PAYMENT_STATUS.PENDING;
   }
 
-  static async cancelUnpaidOrderInTx(order: TOrderDoc, session: mongoose.ClientSession) {
+  static async cancelUnpaidOrderInTx(
+    order: TOrderDoc,
+    session: mongoose.ClientSession,
+    cancelledBy: "Buyer" | "Retailer" | "System" = "System",
+    cancelReason?: string
+  ) {
     const claimed = await OrderModel.findOneAndUpdate(
       {
         _id: order._id,
@@ -191,7 +196,15 @@ export class PaymentSettlementSubService {
           { orderStatus: ENUM_ORDER_STATUS.PLACED, paymentStatus: ENUM_PAYMENT_STATUS.PENDING },
         ],
       },
-      { $set: { orderStatus: ENUM_ORDER_STATUS.CANCELLED, paymentStatus: ENUM_PAYMENT_STATUS.FAILED } },
+      {
+        $set: {
+          orderStatus: ENUM_ORDER_STATUS.CANCELLED,
+          paymentStatus: ENUM_PAYMENT_STATUS.FAILED,
+          cancelReason: cancelReason || null,
+          cancelledBy,
+          cancelledAt: new Date(),
+        },
+      },
       { new: true, session }
     );
     if (!claimed) return false;
