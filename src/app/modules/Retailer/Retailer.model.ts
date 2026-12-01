@@ -106,6 +106,9 @@ const RetailerSchema = new Schema<IRetailer>({
 //to enable geospatial queries efficiently
 RetailerSchema.index({ location: "2dsphere" });
 
+// Every buyer-facing product query resolves the approved stores first (Product.visibility)
+RetailerSchema.index({ isApproved: 1 });
+
 const RetailerModel = models.Retailer || model<IRetailer>("Retailer", RetailerSchema);
 
 export default RetailerModel;

@@ -2,6 +2,7 @@ import { Types } from "mongoose";
 import ApiError from "../../../../error/ApiError";
 import { FollowProductModel } from "../../Engagement/Engagement.model";
 import { ProductModel } from "../../Product/Product.model";
+import { buyerVisibleProductMatch } from "../../Product/Product.visibility";
 import QueryBuilder from "../../../builder/QueryBuilder";
 
 const addToFollowingService = async (
@@ -75,7 +76,7 @@ const getFollowingService = async (buyerId: string, query: Record<string, any>) 
   }
 
   // Use QueryBuilder to filter and search on ProductModel
-  const productQuery = ProductModel.find(productFilter);
+  const productQuery = ProductModel.find({ ...productFilter, ...(await buyerVisibleProductMatch()) });
   const productQueryBuilder = new QueryBuilder(productQuery, query)
     .search(["name", "brand", "type"]);
 

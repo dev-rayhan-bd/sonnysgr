@@ -4,6 +4,7 @@ import { StatusCodes } from "http-status-codes";
 import { IJwtPayload } from "../../../../interface/jwt.interface";
 import { ENUM_CART_STATUS, ENUM_PRODUCT_AVAILABILITY } from "../../../../utilities/enum";
 import { ProductModel } from "../../Product/Product.model";
+import RetailerModel from "../../Retailer/Retailer.model";
 import { TCartItem } from "../Cart.interface";
 import CartModel from "../Cart.model";
 
@@ -38,6 +39,15 @@ export class CartItemCommandSubService {
 
     if (product.availability !== ENUM_PRODUCT_AVAILABILITY.ACTIVE) {
       throw new AppError(StatusCodes.BAD_REQUEST, "This sneaker is currently not active for purchase.");
+    }
+
+    // The catalog hides unapproved stores, but a product id posted directly would
+    // otherwise walk straight past that gate and into checkout.
+    const store = await RetailerModel.findById(product.retailerId)
+      .select("isApproved")
+      .lean<{ isApproved?: boolean } | null>();
+    if (!store?.isApproved) {
+      throw new AppError(StatusCodes.BAD_REQUEST, "This store is not currently available for orders.");
     }
 
     // Match variant by size or variantId

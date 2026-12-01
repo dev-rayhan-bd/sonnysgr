@@ -3,6 +3,7 @@ import AppError from '../../../errors/AppError';
 import { StatusCodes } from 'http-status-codes';
 import { ProductModel, RecentlyViewedModel } from '../Product.model';
 import QueryBuilder from '../../../builder/QueryBuilder';
+import { approvedStoreMatch, buyerVisibleProductMatch } from '../Product.visibility';
 
 /**
  * Sub-Service dedicated to Product Catalog Feeds & Relational Details
@@ -12,7 +13,7 @@ export class ProductCatalogSubService {
    * Get all products with standardized QueryBuilder (search, filter, sort, paginate)
    */
   static async getAllProducts(query: Record<string, unknown>) {
-    const queryBuilder = new QueryBuilder(ProductModel.find(), query)
+    const queryBuilder = new QueryBuilder(ProductModel.find(await buyerVisibleProductMatch()), query)
       .search(['name', 'brand', 'styleCode', 'sneakerAttributes.colorway'])
       .filter()
       .sort()
@@ -57,6 +58,9 @@ export class ProductCatalogSubService {
         },
       },
       { $unwind: { path: '$retailer', preserveNullAndEmptyArrays: true } },
+      // A listing is only openable while its store is approved, so the detail page
+      // cannot be reached for stock the catalog refuses to show.
+      { $match: { 'retailer.isApproved': true } },
       {
         $project: {
           name: 1,
@@ -127,6 +131,7 @@ export class ProductCatalogSubService {
           localField: 'productId',
           foreignField: '_id',
           pipeline: [
+            { $match: await buyerVisibleProductMatch() },
             {
               $lookup: {
                 from: 'retailers',
@@ -142,7 +147,9 @@ export class ProductCatalogSubService {
           as: 'product',
         },
       },
-      { $unwind: { path: '$product', preserveNullAndEmptyArrays: true } },
+      // Not preserved: a product whose store lost approval drops out of the history
+      // instead of surfacing as a row with nothing but a timestamp.
+      { $unwind: { path: '$product', preserveNullAndEmptyArrays: false } },
       { $replaceRoot: { newRoot: { $mergeObjects: ['$product', { viewedAt: '$viewedAt' }] } } },
     ]);
 
@@ -157,7 +164,7 @@ export class ProductCatalogSubService {
     const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
 
     const pipeline: mongoose.PipelineStage[] = [
-      { $match: { availability: 'Active', createdAt: { $gte: since } } },
+      { $match: { ...(await approvedStoreMatch()), availability: 'Active', createdAt: { $gte: since } } },
       { $sort: { createdAt: -1 } },
       {
         $facet: {

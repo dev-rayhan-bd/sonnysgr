@@ -3,6 +3,7 @@ import { StatusCodes } from 'http-status-codes';
 import AppError from '../../../errors/AppError';
 import { IJwtPayload } from '../../../../interface/jwt.interface';
 import { ProductModel, RecentSearchModel } from '../Product.model';
+import { approvedStoreMatch, buyerVisibleProductMatch } from '../Product.visibility';
 
 /**
  * Sub-Service dedicated to Product Full-Text Searching, Trending & Search History
@@ -18,7 +19,7 @@ export class ProductSearchSubService {
     const search = ((query.searchtext || query.search || query.searchTerm) as string)?.trim();
     const type = query.type as string;
 
-    const filter: Record<string, any> = {};
+    const filter: Record<string, any> = { ...(await buyerVisibleProductMatch()) };
 
     if (search) {
       filter.$or = [
@@ -94,6 +95,7 @@ export class ProductSearchSubService {
 
     // Top trending sneakers based on inventory search count or latest popular releases
     const trendingProducts = await ProductModel.find({
+      ...(await approvedStoreMatch()),
       availability: { $in: ['Active', 'In Stock'] },
     })
       .select('name brand images price styleCode sneakerAttributes')
