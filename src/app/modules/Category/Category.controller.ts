@@ -40,7 +40,7 @@ const getActiveCategories = catchAsync(async (req: Request, res: Response) => {
 });
 
 const getCategoryById = catchAsync(async (req: Request, res: Response) => {
-  const result = await CategoryServices.getCategoryById(req.params.id);
+  const result = await CategoryServices.getCategoryById(req.params.id as string);
 
   sendResponse(res, {
     statusCode: StatusCodes.OK,
@@ -51,7 +51,7 @@ const getCategoryById = catchAsync(async (req: Request, res: Response) => {
 });
 
 const updateCategory = catchAsync(async (req: Request, res: Response) => {
-  const result = await CategoryServices.updateCategory(req.params.id, req.body, req.file);
+  const result = await CategoryServices.updateCategory(req.params.id as string, req.body, req.file);
 
   sendResponse(res, {
     statusCode: StatusCodes.OK,
@@ -62,7 +62,7 @@ const updateCategory = catchAsync(async (req: Request, res: Response) => {
 });
 
 const deleteCategory = catchAsync(async (req: Request, res: Response) => {
-  const result = await CategoryServices.deleteCategory(req.params.id);
+  const result = await CategoryServices.deleteCategory(req.params.id as string);
 
   sendResponse(res, {
     statusCode: StatusCodes.OK,
