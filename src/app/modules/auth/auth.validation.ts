@@ -1,7 +1,18 @@
 import { z } from "zod";
 
+/** Every sign-in and sign-up names the device, so push reaches it from the first moment. */
+const deviceFields = {
+  fcmToken: z
+    .string({ error: "fcmToken is required" })
+    .trim()
+    .min(20, "A valid fcmToken is required")
+    .max(4096),
+  platform: z.enum(["android", "ios", "web"]).optional(),
+};
+
 const registerUserValidationSchema = z.object({
   body: z.object({
+    ...deviceFields,
     name: z
       .string()
       .min(1, "Full name is required"),
@@ -34,6 +45,7 @@ const registerUserValidationSchema = z.object({
 
 const loginValidationSchema = z.object({
     body: z.object({
+        ...deviceFields,
         email: z.string().email('Email must be a valid email'),
         password: z.string().min(6, 'Password must be at least 6 characters'),
     }),
@@ -103,6 +115,7 @@ const completeProfileValidationSchema = z.object({
 
 const registerSocialUserValidationSchema = z.object({
   body: z.object({
+    ...deviceFields,
     provider: z
       .enum(["apple","google"]),
 
@@ -118,6 +131,7 @@ const registerSocialUserValidationSchema = z.object({
 
 const loginSocialUserValidationSchema = z.object({
   body: z.object({
+    ...deviceFields,
     provider: z
       .enum(["apple","google"]),
 

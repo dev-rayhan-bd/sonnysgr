@@ -25,6 +25,17 @@ import RetailerModel from "../Retailer/Retailer.model";
 import BuyerModel from "../Buyer/Buyer.model";
 import deleteOldFile from "../../../utilities/deleteFile";
 import { comparePassword, hashPassword } from "../../../helper/bcryptHelper";
+import { registerDeviceToken } from "../../../helper/push";
+
+type TDevicePayload = { fcmToken: string; platform?: "android" | "ios" | "web" };
+
+/**
+ * Bind the signing-in device to the user's profile, the id push notifications are sent to.
+ * Called only once the user is identified, never for a failed or unverified sign-in.
+ */
+const attachDevice = async (profileId: unknown, role: string, device: TDevicePayload) => {
+  await registerDeviceToken(String(profileId), role, device.fcmToken, device.platform);
+};
 
 //utility function to generate token
 const generateLoginResponse = async (user: any) => {
@@ -140,6 +151,8 @@ const registerWithEmailService = async (payload: any) => {
     // // Commit transaction
     await session.commitTransaction();
     session.endSession();
+
+    await attachDevice(createdProfile._id, userType, payload);
 
     // Send email AFTER commit
     await sendVerificationEmail(email, {
@@ -302,6 +315,8 @@ const registerWithSocialService = async (payload: any) => {
     await session.commitTransaction();
     session.endSession();
 
+    await attachDevice(createdProfile._id, payload.userType, payload);
+
     return generateLoginResponse(createdUser);
   } catch (error) {
     await session.abortTransaction();
@@ -449,6 +464,8 @@ const loginWithSocialService = async (payload: any) => {
     throw new ApiError(403, "This user is blocked.");
   }
 
+  await attachDevice(user.profile, user.role, payload);
+
   if (!user?.isProfileCompleted) {
     const tokenPayload: IJwtPayload = {
       authId: user?._id,
@@ -475,10 +492,12 @@ const loginWithSocialService = async (payload: any) => {
   return generateLoginResponse(user);
 };
 
-const loginWithEmailService = async (payload: {
-  email: string;
-  password: string;
-}) => {
+const loginWithEmailService = async (
+  payload: {
+    email: string;
+    password: string;
+  } & TDevicePayload
+) => {
   const user: any = await AuthModel.findOne({
     email: payload.email.toLowerCase(),
   }).lean();
@@ -528,6 +547,8 @@ const loginWithEmailService = async (payload: {
   if (!checkPassword) {
     throw new ApiError(403, "Password does not match.");
   }
+
+  await attachDevice(user.profile, user.role, payload);
 
   if (!user.isProfileCompleted) {
     const tokenPayload: IJwtPayload = {

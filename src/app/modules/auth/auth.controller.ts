@@ -49,7 +49,7 @@ const registerUserWithEmailPassword = catchAsync(async (req, res) => {
 const registerUserWithSocialAccount = catchAsync(async (req, res) => {
   // let result;
 
-  const { provider, authToken, userType } = req?.body;
+  const { provider, authToken, userType, fcmToken, platform } = req?.body;
 
   console.log("register social sign up in body:", req?.body);
 
@@ -70,6 +70,8 @@ const registerUserWithSocialAccount = catchAsync(async (req, res) => {
     provider,
     providerId: authDataPayload?.sub,
     ...authDataPayload,
+    fcmToken,
+    platform,
   });
 
   // } else {
@@ -100,7 +102,7 @@ const loginUserWithEmailPassword = catchAsync(async (req, res) => {
 const loginUserWithSocialAccount = catchAsync(async (req, res) => {
   // let result;
 
-  const { provider, authToken } = req?.body;
+  const { provider, authToken, fcmToken, platform } = req?.body;
 
   // console.log("Login body:", req.body);
 
@@ -118,6 +120,8 @@ const loginUserWithSocialAccount = catchAsync(async (req, res) => {
     provider,
     providerId: authDataPayload?.sub,
     ...authDataPayload,
+    fcmToken,
+    platform,
   });
 
   // } else {
