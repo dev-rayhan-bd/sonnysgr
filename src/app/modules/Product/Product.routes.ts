@@ -3,6 +3,7 @@ import { auth, authorizeUser } from "../../middleware/auth";
 import validateRequest from "../../middleware/validateRequest";
 import ProductValidations from "./Product.validation";
 import ProductController from "./Product.controller";
+import parseFormData from "../../middleware/parseFormData";
 import { check } from "zod/v4/mini";
 import { uploadProductImage } from "../../middleware/multerMiddleware";
 
@@ -13,7 +14,8 @@ ProductRouter.post(
     "/add-new-product",
     authorizeUser,
     uploadProductImage.array("product-image", 8),
-    // validateRequest(ProductValidations.addNewProductValidation),
+    // Accepts the whole body in one `data` JSON field next to the files, or flat fields
+    parseFormData(),
     ProductController.addProductController
 );
 
@@ -21,6 +23,7 @@ ProductRouter.patch(
     "/edit-product/:id",
     authorizeUser,
     uploadProductImage.array("product-image", 8),
+    parseFormData(),
     ProductController.editProductController
 );
 
