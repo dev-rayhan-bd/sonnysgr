@@ -46,6 +46,56 @@ npm run docs:build   # render OpenAPI spec to docs.html
 
 **Shared constants**: the enums for statuses, types and roles live in `src/utilities/enum.ts`.
 
+## Environment Variables
+
+Copy `.env.example` to `.env`. Key groups:
+
+| Group | Required vars |
+|---|---|
+| Core | `PORT`, `DATABASE_URL` (must be a replica set URI), `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` |
+| Cloudinary | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` |
+| AWS S3 (optional) | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_BUCKET_NAME` — when set, storage switches from Cloudinary to S3 automatically |
+| Stripe | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` |
+| Email | `SMTP_HOST`, `SMTP_PORT`, `SMTP_MAIL`, `SMTP_PASSWORD` |
+| Google/Apple auth | `GOOGLE_CLIENT_ID`, `APPLE_BUNDLE_ID` |
+
+Firebase credentials are **not** in `.env.example`. They are read from one of three sources in priority order:
+1. `FIREBASE_SERVICE_ACCOUNT` env var — the full service account JSON as an inline string (best for hosted environments).
+2. `FIREBASE_SERVICE_ACCOUNT_PATH` env var — absolute or relative path to a JSON file.
+3. `firebase-admin-config.json` in the project root — the local dev default (already in `.gitignore`).
+
+Push is optional: if no credential is found the server starts normally and logs `🔕 Push notifications disabled`.
+
+## Firebase Push Notifications
+
+The push system lives in two files:
+- `src/config/firebase.ts` — initialises Firebase Admin and exports `getFirebaseMessaging(): Messaging | null`.
+- `src/helper/push.ts` — `sendPushToUsers(userIds, payload)` looks up device tokens from `DeviceToken` model, batches FCM sends (max 500 per call), and cleans up dead tokens automatically.
+
+**Local dev setup**: download the service account JSON from [Firebase Console → Project Settings → Service accounts → Generate new private key](https://console.firebase.google.com) and save it as `firebase-admin-config.json` at the project root. It is git-ignored.
+
+**Device token registration**: `POST /api/v1/notification/register-device` calls `push.registerDeviceToken`. Tokens are stored in `Notification/DeviceToken.model.ts`.
+
+## TypeScript notes
+
+`tsconfig.json` uses `"module": "commonjs"` without an explicit `moduleResolution`, which defaults to `"node"`. This mode does **not** honour the `exports` map in `firebase-admin`, so subpath imports like `firebase-admin/messaging` resolve to `any` and trigger `noImplicitAny` errors. Fix by adding `"moduleResolution": "node16"` (or `"bundler"`) to `tsconfig.json` if you see TS errors from `src/config/firebase.ts` or `src/helper/push.ts`.
+
+## Cron jobs (`src/helper/cron.ts`)
+
+Nine background jobs run on startup via `runCronJobEverydatAtNight()`:
+
+| Schedule | Job |
+|---|---|
+| every 10 min (offset 0) | Activate pending promotions |
+| every 10 min (offset 5) | Expire ended promotions |
+| every 5 min | Release expired inventory holds and restore stock |
+| every 10 min | Expire pending/countered offers past validity window |
+| every 15 min | Expire accepted offers past 24 h in-store drop-off window |
+| every 1 h | Expire overdue community sourcing requests |
+| every 10 min (offset 2) | Reconcile Stripe checkouts whose webhook never arrived |
+| every 15 min (offset 7) | Retry refunds not yet confirmed by Stripe |
+| every 5 min (offset 4) | Send scheduled drop reminder notifications |
+
 ## Gotchas: duplicate helper locations
 
 The code has parallel helper trees, so match the import that existing modules use:

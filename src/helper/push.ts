@@ -1,4 +1,5 @@
 import { getFirebaseMessaging } from "../config/firebase";
+import type { SendResponse } from "firebase-admin/messaging";
 import DeviceTokenModel from "../app/modules/Notification/DeviceToken.model";
 
 /** FCM accepts at most 500 messages per sendEachForMulticast call. */
@@ -83,7 +84,7 @@ export const sendPushToUsers = async (
       sent += response.successCount;
       failed += response.failureCount;
 
-      response.responses.forEach((result, index) => {
+      response.responses.forEach((result: SendResponse, index: number) => {
         if (!result.success && DEAD_TOKEN_CODES.includes(result.error?.code || "")) {
           deadTokens.push(batch[index]);
         }
