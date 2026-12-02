@@ -99,6 +99,23 @@ BuyerRouter.get(
   BuyerController.getSingleRetailerByBuyerController
 );
 
+// --- Store page (what an ad banner opens into) ---
+// Header: store, rating / followers / posts / distance, and the store's live offers
+BuyerRouter.get(
+  "/stores/:id",
+  auth(["Buyer"]),
+  validateRequest(BuyerValidations.storePageValidation),
+  BuyerController.getStorePageController
+);
+
+// "Available Now" grid and "See all". `?promotionId=` narrows it to that offer's stock.
+BuyerRouter.get(
+  "/stores/:id/products",
+  auth(["Buyer"]),
+  validateRequest(BuyerValidations.storeProductsValidation),
+  BuyerController.getStoreProductsController
+);
+
 // --- 4. Purchase History & Physical Store Footprint (Module 1.8 & 1.9) ---
 BuyerRouter.get(
   "/purchase-history",

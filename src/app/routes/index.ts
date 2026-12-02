@@ -25,6 +25,7 @@ import SupportRouter from "../modules/Support/Support.routes";
 import DemandRouter from "../modules/Demand/Demand.routes";
 import SubscriptionPaymentRouter from "../modules/SubscriptionPayment/SubscriptionPayment.routes";
 import LockerRouter from "../modules/Locker/Locker.routes";
+import CategoryRouter from "../modules/Category/Category.routes";
 import OfferRouter from "../modules/Offer/Offer.routes";
 import AnalyticsRouter from "../modules/Analytics/Analytics.routes";
 import RefundRouter from "../modules/Refund/Refund.routes";
@@ -38,6 +39,7 @@ const moduleRoutes = [
   { path: "/retailer", router: RetailerRouter },
   { path: "/branch", router: BranchRouter },
   { path: "/reseller", router: ResellerRouter },
+  { path: "/category", router: CategoryRouter },
   { path: "/product", router: ProductRouter },
   { path: "/drop", router: DropRouter },
   { path: "/cart", router: CartRouter },

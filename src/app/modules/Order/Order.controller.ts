@@ -155,6 +155,18 @@ const createHoldDepositOrderController = catchAsync(async (req, res) => {
   });
 });
 
+/** Everything the "Hold with Deposit" sheet prints, decided by server rules. */
+const getHoldOptionsController = catchAsync(async (req, res) => {
+  const result = await OrderServices.getHoldOptionsService(req.params.productId, req.query);
+
+  sendResponse(res, {
+    statusCode: StatusCodes.OK,
+    success: true,
+    message: 'Hold options retrieved successfully.',
+    data: result,
+  });
+});
+
 const getMyActiveHoldsController = catchAsync(async (req, res) => {
   const { user } = req as AuthRequest;
   const result = await OrderServices.getMyActiveHoldsService(user.profileId);
@@ -218,6 +230,7 @@ const OrderController = {
   settleInStoreHoldOrderController,
   createBuyNowOrderController,
   createHoldDepositOrderController,
+  getHoldOptionsController,
   getMyActiveHoldsController,
   getMyOrders,
   getBuyerOrderDetailsController,

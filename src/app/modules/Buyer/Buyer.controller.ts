@@ -182,6 +182,32 @@ const getSingleRetailerByBuyerController = catchAsync(async (req, res) => {
   });
 });
 
+/** Store page header: store, rating / followers / posts / distance, and live offers. */
+const getStorePageController = catchAsync(async (req, res) => {
+  const { user } = req as AuthRequest;
+  const result = await BuyerServices.getStorePage(user, req.params.id, req.query);
+
+  sendResponse(res, {
+    statusCode: StatusCodes.OK,
+    success: true,
+    message: "Store page retrieved successfully",
+    data: result,
+  });
+});
+
+/** The store's "Available Now" grid; also backs "See all" and the promotion deep-link. */
+const getStoreProductsController = catchAsync(async (req, res) => {
+  const result = await BuyerServices.getStoreProducts(req.params.id, req.query);
+
+  sendResponse(res, {
+    statusCode: StatusCodes.OK,
+    success: true,
+    message: "Store products retrieved successfully",
+    meta: result.meta,
+    data: { appliedPromotion: result.appliedPromotion, products: result.data },
+  });
+});
+
 // --- Purchase History & Store Footprint (Module 1.8 & 1.9) ---
 
 const getPurchaseHistoryController = catchAsync(async (req, res) => {
@@ -298,6 +324,8 @@ const BuyerController = {
   getBuyerFollowedBrandStoreWishlistData,
   getAllRetailersByBuyerController,
   getSingleRetailerByBuyerController,
+  getStorePageController,
+  getStoreProductsController,
   getPurchaseHistoryController,
   recordQrCheckinController,
   getStoreVisitHistoryController,

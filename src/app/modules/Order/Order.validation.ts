@@ -46,7 +46,20 @@ const orderItemIdParamValidation = z.object({
     params: z.object({ id: z.string().regex(objectIdRegex, "Invalid order item ID format.") }),
 });
 
+/** Quote for the hold sheet; size and quantity decide the deposit, so both are read here. */
+const holdOptionsValidationSchema = z.object({
+  params: z.object({
+    productId: z.string().regex(objectIdRegex, "A valid product ID is required"),
+  }),
+  query: z.object({
+    selectedSize: z.string().trim().max(10).optional(),
+    size: z.string().trim().max(10).optional(),
+    quantity: z.coerce.number().int().min(1).max(5).optional(),
+  }),
+});
+
 const OrderValidations = {
+  holdOptionsValidationSchema,
     u,
     verifyPickupValidation,
     cancelOrderValidation,

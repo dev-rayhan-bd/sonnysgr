@@ -2,6 +2,7 @@ import { AuthRequest } from "../../../interface/authRequest";
 import catchAsync from "../../../utilities/catchasync";
 import sendResponse from "../../../utilities/sendResponse";
 import NotificationServices from "./Notification.service";
+import { registerDeviceToken, removeDeviceToken } from "../../../helper/push";
 
 const getAllNotification = catchAsync(async (req, res) => {
   const { user } = req as AuthRequest;
@@ -98,7 +99,39 @@ const makeNotificationUnread = catchAsync(async (req, res) => {
   });
 });
 
+/**
+ * The app calls this after sign-in and whenever Firebase rotates its token, so the backend
+ * knows which devices to push to. Without it a user has a notification feed but a silent phone.
+ */
+const registerDeviceTokenController = catchAsync(async (req, res) => {
+  const { user } = req as AuthRequest;
+  const { token, platform } = req.body;
+
+  const result = await registerDeviceToken(user.profileId, user.role, token, platform);
+
+  sendResponse(res, {
+    statusCode: 200,
+    success: true,
+    message: "Device registered for push notifications.",
+    data: { _id: result?._id, platform: result?.platform },
+  });
+});
+
+/** Called on logout so the device stops receiving this account's notifications. */
+const removeDeviceTokenController = catchAsync(async (req, res) => {
+  const removed = await removeDeviceToken(req.body.token);
+
+  sendResponse(res, {
+    statusCode: 200,
+    success: true,
+    message: removed ? "Device unregistered." : "Device was not registered.",
+    data: null,
+  });
+});
+
 const NotificationController = {
+  registerDeviceTokenController,
+  removeDeviceTokenController,
   getAllNotification,
   deleteNotification,
   getAllAdminNotification,

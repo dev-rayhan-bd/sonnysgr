@@ -4,6 +4,7 @@ import { StatusCodes } from 'http-status-codes';
 import { ProductModel, RecentlyViewedModel } from '../Product.model';
 import QueryBuilder from '../../../builder/QueryBuilder';
 import { approvedStoreMatch, buyerVisibleProductMatch } from '../Product.visibility';
+import { attachOffer, attachOffers } from '../../Promotion/Promotion.offers';
 
 /**
  * Sub-Service dedicated to Product Catalog Feeds & Relational Details
@@ -25,12 +26,15 @@ export class ProductCatalogSubService {
       queryBuilder.countTotal(),
     ]);
 
-    const products = (rawProducts as any[]).map((p) => ({
+    const safeProducts = (rawProducts as any[]).map((p) => ({
       ...p,
       variant: Array.isArray(p.variant)
         ? p.variant.map(({ costPrice: _cp, ...v }: any) => v)
         : p.variant,
     }));
+
+    // So a pair on sale shows its offer in the catalog too, not only inside a store page
+    const products = await attachOffers(safeProducts);
 
     return { products, meta };
   }
@@ -94,7 +98,9 @@ export class ProductCatalogSubService {
       throw new AppError(StatusCodes.NOT_FOUND, 'Product not found.');
     }
 
-    return result[0];
+    // The detail screen is where the buyer decides, so the running offer belongs here most
+    const product = result[0];
+    return await attachOffer({ ...product, retailerId: product.retailer?._id });
   }
 
   static async recordProductView(buyerId: string, productId: string) {

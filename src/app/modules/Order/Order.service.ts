@@ -13,6 +13,7 @@ const retailerMarkReadyService = OrderFacadeService.retailerMarkReady;
 const retailerCompleteOrderService = OrderFacadeService.retailerCompleteOrder;
 const retailerCancelOrderService = OrderFacadeService.retailerCancelOrder;
 const getMyActiveHoldsService = OrderFacadeService.getMyActiveHolds;
+const getHoldOptionsService = OrderFacadeService.getHoldOptions;
 const settleInStoreHoldOrderService = OrderFacadeService.settleInStoreHoldOrder;
 const verifyPickupService = OrderFacadeService.verifyPickup;
 const releaseExpiredHoldsService = OrderFacadeService.releaseExpiredHolds;
@@ -29,6 +30,7 @@ const OrderServices = {
   retailerCompleteOrderService,
   retailerCancelOrderService,
   getMyActiveHoldsService,
+  getHoldOptionsService,
   settleInStoreHoldOrderService,
   verifyPickupService,
   releaseExpiredHoldsService,

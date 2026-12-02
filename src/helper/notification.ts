@@ -1,6 +1,7 @@
 import { NotificationModel } from "../app/modules/Notification/Notification.model";
 import { getIO } from "../socket/socket.connection";
 import { ENUM_NOTIFICATION_TYPE } from "../utilities/enum";
+import { sendPushToUsers } from "./push";
 
 // Create and broadcast new notification
 class NotificationService {
@@ -41,6 +42,20 @@ class NotificationService {
     } catch (err) {
       // Non-blocking socket error
     }
+
+    // Push reaches the phone when the app is closed, which the socket above cannot.
+    // Deliberately not awaited: a slow or failing Firebase call must never hold up the
+    // order, offer or payment flow that created this notification.
+    sendPushToUsers([payload.toId], {
+      title: payload.title,
+      body: payload.description || payload.message || "",
+      data: {
+        type: payload.type,
+        notificationId: String(notification._id),
+        referenceId: payload.referenceId,
+        referenceModel: payload.referenceModel,
+      },
+    }).catch((err) => console.error("[PUSH] notification push failed:", err?.message));
 
     return notification;
   }

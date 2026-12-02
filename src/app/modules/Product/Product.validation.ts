@@ -40,7 +40,10 @@ const ProductVariantSchema = z.object({
 export const addNewProductValidation = z.object({
   body: z.object({
 
-    type: z.string().min(1),
+    // The category dropdown. Send the category id (or its slug); `type` stays for older clients.
+    categoryId: z.string().trim().min(1).max(60).optional(),
+    category: z.string().trim().min(1).max(60).optional(),
+    type: z.string().min(1).optional(),
     name: z.string().min(1),
     brand: z.string().min(1),
     description: z.string().min(1),

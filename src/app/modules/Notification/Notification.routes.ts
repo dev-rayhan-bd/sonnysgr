@@ -1,8 +1,25 @@
 import express from "express";
 import { auth, authorizeUser } from "../../middleware/auth";
+import validateRequest from "../../middleware/validateRequest";
+import NotificationValidations from "./Notification.validation";
 import NotificationController from "./Notification.controller";
 
 const notificationRouter = express.Router();
+
+// --- Push device registration (any signed-in role) ---
+notificationRouter.post(
+  "/register-device",
+  authorizeUser,
+  validateRequest(NotificationValidations.registerDeviceTokenValidation),
+  NotificationController.registerDeviceTokenController
+);
+
+notificationRouter.post(
+  "/unregister-device",
+  authorizeUser,
+  validateRequest(NotificationValidations.removeDeviceTokenValidation),
+  NotificationController.removeDeviceTokenController
+);
 
 notificationRouter.get(
   "/get-all-notification",

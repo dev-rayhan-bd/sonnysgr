@@ -3,6 +3,8 @@ import { Types } from "mongoose";
 export interface IProduct {
   retailerId: Types.ObjectId;
   type: string;
+  /** Admin-managed category; null on products saved before categories existed. */
+  categoryId?: Types.ObjectId | null;
   name: string;
   description: string;
   price: number;

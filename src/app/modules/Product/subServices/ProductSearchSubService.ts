@@ -5,6 +5,7 @@ import { IJwtPayload } from '../../../../interface/jwt.interface';
 import { ProductModel, RecentSearchModel } from '../Product.model';
 import { approvedStoreMatch, buyerVisibleProductMatch } from '../Product.visibility';
 import escapeRegex from '../../../../utilities/escapeRegex';
+import { attachOffers } from '../../Promotion/Promotion.offers';
 
 /**
  * Sub-Service dedicated to Product Full-Text Searching, Trending & Search History
@@ -53,7 +54,7 @@ export class ProductSearchSubService {
 
     const [rawProducts, total] = await Promise.all([
       ProductModel.find(filter)
-        .select('name brand price images availability variant styleCode sneakerAttributes')
+        .select('name brand price images type categoryId retailerId availability variant styleCode sneakerAttributes')
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit)
@@ -61,12 +62,15 @@ export class ProductSearchSubService {
       ProductModel.countDocuments(filter),
     ]);
 
-    const products = (rawProducts as any[]).map((p) => ({
+    const safeProducts = (rawProducts as any[]).map((p) => ({
       ...p,
       variant: Array.isArray(p.variant)
         ? p.variant.map(({ costPrice: _cp, ...v }: any) => v)
         : p.variant,
     }));
+
+    // Search results carry the same offer badge the catalog and store pages show
+    const products = await attachOffers(safeProducts);
 
     return {
       products,

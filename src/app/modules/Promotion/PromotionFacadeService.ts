@@ -40,6 +40,14 @@ export class PromotionFacadeService {
     return await PromotionAudienceSubService.getAudiencePreview(userDetails, query);
   }
 
+  static async publishPromotion(
+    userDetails: IJwtPayload,
+    promotionId: string,
+    payload: Record<string, any>
+  ) {
+    return await PromotionCommandSubService.publishPromotion(userDetails, promotionId, payload);
+  }
+
   static async endPromotion(userDetails: IJwtPayload, promotionId: string) {
     return await PromotionCommandSubService.endPromotion(userDetails, promotionId);
   }

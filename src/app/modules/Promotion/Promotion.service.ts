@@ -10,6 +10,7 @@ const getAllRetailerPromotion = PromotionFacadeService.getAllRetailerPromotion;
 const getAllBuyerPromotion = PromotionFacadeService.getAllBuyerPromotion;
 const getAudiencePreview = PromotionFacadeService.getAudiencePreview;
 const endPromotionService = PromotionFacadeService.endPromotion.bind(PromotionFacadeService);
+const publishPromotionService = PromotionFacadeService.publishPromotion.bind(PromotionFacadeService);
 
 export const handleActivePromotion = PromotionFacadeService.handleActivePromotion;
 export const handleExpiredPromotion = PromotionFacadeService.handleExpiredPromotion;
@@ -23,6 +24,7 @@ const PromotionServices = {
   handleActivePromotion,
   handleExpiredPromotion,
   endPromotionService,
+  publishPromotionService,
 };
 
 export default PromotionServices;

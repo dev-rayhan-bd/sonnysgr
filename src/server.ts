@@ -4,6 +4,7 @@ import mongoose from 'mongoose';
 import config from './app/config';
 import seedAdmin from './app/DB';
 import seedContent from './app/DB/seedContent';
+import { reportPushStatus } from './config/firebase';
 import 'dotenv/config';
 import { initializeSocket } from './app/utils/socket';
 import dns from 'node:dns';
@@ -30,6 +31,7 @@ async function main() {
     // Run initial seeder (Super Admin)
     await seedAdmin();
     await seedContent();
+    reportPushStatus();
 
     server = app.listen(config.port, () => {
       console.log(`🚀 Sneaker Hub server is listening on port ${config.port}`);

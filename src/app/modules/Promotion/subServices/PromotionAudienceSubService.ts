@@ -6,6 +6,7 @@ import { DEFAULT_STORE_SETTINGS } from '../../Retailer/Retailer.constant';
 import BuyerModel from '../../Buyer/Buyer.model';
 import AppError from '../../../errors/AppError';
 import { StatusCodes } from 'http-status-codes';
+import { PromotionDispatchSubService } from './PromotionDispatchSubService';
 
 /**
  * Sub-Service dedicated to Promotion Audience Calculation & Reach Estimation
@@ -43,46 +44,47 @@ export class PromotionAudienceSubService {
     const radiusRadians = radiusMiles / 3963.2;
     const targetSize = query.shoeSize ? Number(query.shoeSize) : null;
 
-    // 1. Live Store Followers Count
-    const followersCount = await FollowModel.countDocuments({
-      retailerId: retailerObjectId,
+    // The sizes the size-match segment is about: whatever the retailer typed on step 1
+    const sizes = this.parseSizes(query.targetSizes ?? query.shoeSize);
+
+    // Same resolver the dispatch uses, so this preview cannot promise a different audience
+    // than the one that actually receives the promotion.
+    const segments = await PromotionDispatchSubService.resolveSegments(retailerObjectId, {
+      sizes,
+      radiusMiles,
     });
 
-    // 2. Nearby Opted-In Sneakerheads
-    let nearbyCustomersCount = 0;
-    const [storeLng, storeLat] = retailer.location?.coordinates || [0, 0];
-
-    if (storeLng !== 0 || storeLat !== 0) {
-      // $geoWithin (not $nearSphere): MongoDB rejects $near/$nearSphere inside countDocuments,
-      // which made this endpoint return 500. $geoWithin counts the same circle without sorting.
-      const matchConditions: Record<string, unknown> = {
-        location: {
-          $geoWithin: { $centerSphere: [[storeLng, storeLat], radiusRadians] },
-        },
-      };
-
-      if (targetSize) {
-        matchConditions.$or = [
-          { shoeSize: targetSize },
-          { 'selectedShoeSize.size': targetSize },
-        ];
-      }
-
-      nearbyCustomersCount = await BuyerModel.countDocuments(matchConditions);
+    // "Overlapping audiences count once": a real union, not followers + 85% of nearby
+    const unique = new Set<string>();
+    for (const id of [...segments.followers, ...segments.nearby, ...segments.sizeMatch]) {
+      unique.add(String(id));
     }
-
-    // 3. Estimated Unique Reach (Followers + Nearby deduplicated projection)
-    const estimatedReach = followersCount + Math.round(nearbyCustomersCount * 0.85);
 
     return {
       storeName: retailer.name,
       radiusMiles,
       targetShoeSize: targetSize,
+      targetSizes: sizes,
       audienceBreakdown: {
-        followersCount,
-        nearbyCustomersCount,
-        estimatedTotalReach: estimatedReach,
+        followersCount: segments.followers.length,
+        nearbyCustomersCount: segments.nearby.length,
+        sizeMatchCount: segments.sizeMatch.length,
+        /** Deduplicated union of all three segments (REQUIREMENTS 17.3). */
+        estimatedTotalReach: unique.size,
       },
     };
+  }
+
+  /** Sizes arrive as "9,10" from the query string or as a single number. */
+  private static parseSizes(raw: unknown): number[] {
+    if (raw === undefined || raw === null || raw === '') return [];
+    const parts = Array.isArray(raw) ? raw : String(raw).split(',');
+    return [
+      ...new Set(
+        parts
+          .map((p) => Number(String(p).trim()))
+          .filter((n) => Number.isFinite(n) && n > 0)
+      ),
+    ];
   }
 }

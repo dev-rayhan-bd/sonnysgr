@@ -1,4 +1,5 @@
 import { FaqModel } from '../modules/Settings/Settings.model';
+import CategoryModel from '../modules/Category/Category.model';
 import { StorePlanModel } from '../modules/SubscriptionPayment/SubscriptionPayment.model';
 import { STORE_PLAN_TYPE } from '../modules/SubscriptionPayment/SubscriptionPayment.constant';
 
@@ -87,8 +88,31 @@ const DEFAULT_STORE_PLANS = [
   },
 ];
 
+/**
+ * The categories the app's chips have always assumed. `legacyType` points each one at the
+ * `Product.type` it replaces, so every product saved before categories existed is already
+ * filed correctly and nothing needs migrating. An admin can rename, reorder, hide or add to
+ * these from the dashboard.
+ */
+const DEFAULT_CATEGORIES = [
+  { name: 'Sneakers', slug: 'sneakers', legacyType: 'Shoes', sortOrder: 1 },
+  { name: 'Clothing', slug: 'clothing', legacyType: 'Clothing', sortOrder: 2 },
+  { name: 'Accessories', slug: 'accessories', legacyType: 'Accessories', sortOrder: 3 },
+];
+
 const seedContent = async () => {
   try {
+    const categoryCount = await CategoryModel.estimatedDocumentCount();
+
+    if (categoryCount === 0) {
+      await CategoryModel.insertMany(
+        DEFAULT_CATEGORIES.map((c) => ({ ...c, isActive: true, description: '', image: '' }))
+      );
+      console.log(`✅ Seeded ${DEFAULT_CATEGORIES.length} product categories.`);
+    } else {
+      console.log('ℹ️ Categories already present. Skipping seed.');
+    }
+
     const faqCount = await FaqModel.estimatedDocumentCount();
 
     if (faqCount === 0) {

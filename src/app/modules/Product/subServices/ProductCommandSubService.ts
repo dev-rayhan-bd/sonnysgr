@@ -8,6 +8,7 @@ import AuthModel from '../../auth/auth.model';
 import { uploadMultipleToCloud, deleteFromCloud } from '../../../../helper/cloudStorage';
 import { ENUM_PRODUCT_AVAILABILITY, ENUM_PRODUCT_TYPE } from '../../../../utilities/enum';
 import { ProductBarcodeSubService } from './ProductBarcodeSubService';
+import { resolveProductCategory } from '../Product.category';
 
 /**
  * Sub-Service dedicated to Product Creation, Updating, and Deletion
@@ -40,6 +41,10 @@ export class ProductCommandSubService {
     } else if (payload.variants) {
       parsedVariants = typeof payload.variants === 'string' ? JSON.parse(payload.variants) : payload.variants;
     }
+
+    // The category dropdown. Accepts an id or a slug, and is validated before any upload so
+    // a bad value fails fast instead of after images have gone to the cloud.
+    const category = await resolveProductCategory(payload.categoryId ?? payload.category);
 
     // Barcodes scanned from the box (one per size); checked before any upload happens
     const barcodes = await ProductBarcodeSubService.assertBarcodesAvailable(
@@ -80,7 +85,8 @@ export class ProductCommandSubService {
 
       const productDoc: any = {
         retailerId: new mongoose.Types.ObjectId(profileId),
-        type: payload.type || ENUM_PRODUCT_TYPE.SHOES,
+        type: category?.legacyType || payload.type || ENUM_PRODUCT_TYPE.SHOES,
+        categoryId: category?._id || null,
         name: payload.name,
         brand: payload.brand,
         description: payload.description || '',
@@ -152,6 +158,16 @@ export class ProductCommandSubService {
     if (payload.price) updateData.price = Number(payload.price);
     if (payload.styleCode) updateData.styleCode = payload.styleCode;
     if (payload.availability) updateData.availability = payload.availability;
+
+    // Moving a product between categories; `type` follows so legacy filters stay consistent
+    const newCategory = payload.categoryId ?? payload.category;
+    if (newCategory !== undefined) {
+      const category = await resolveProductCategory(newCategory);
+      updateData.categoryId = category?._id || null;
+      if (category?.legacyType) updateData.type = category.legacyType;
+    } else if (payload.type) {
+      updateData.type = payload.type;
+    }
 
     // Handle new images upload
     if (files && files.length > 0) {

@@ -7,6 +7,7 @@ import { BuyerLoyaltySubService } from "./subServices/BuyerLoyaltySubService";
 import { BuyerReferralSubService } from "./subServices/BuyerReferralSubService";
 import { IBuyerNotification } from "./Buyer.interface";
 import AnalyticsFacadeService from "../Analytics/AnalyticsFacadeService";
+import { BuyerStorePageSubService } from "./subServices/BuyerStorePageSubService";
 
 /**
  * Buyer Facade Service: High-Level Orchestrator
@@ -94,6 +95,25 @@ export class BuyerFacadeService {
 
   static async getAllRetailersByBuyer(userDetails: IJwtPayload, query: Record<string, any>) {
     return await BuyerEngagementSubService.getAllRetailersByBuyer(userDetails, query);
+  }
+
+  /** Store page header: the store, its stats and any live offers. */
+  static async getStorePage(
+    userDetails: IJwtPayload,
+    retailerId: string,
+    query: Record<string, any>
+  ) {
+    const result = await BuyerStorePageSubService.getStorePage(userDetails, retailerId, query);
+
+    // Module 18.2: count the store profile view (non-blocking)
+    AnalyticsFacadeService.recordStoreProfileView(retailerId);
+
+    return result;
+  }
+
+  /** The store's product grid, optionally narrowed to a promotion the buyer tapped. */
+  static async getStoreProducts(retailerId: string, query: Record<string, any>) {
+    return await BuyerStorePageSubService.getStoreProducts(retailerId, query);
   }
 
   static async getSingleRetailerByBuyer(userDetails: IJwtPayload, retailerId: string) {

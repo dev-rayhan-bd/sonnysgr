@@ -2,6 +2,10 @@ node_modules
 .env.example
 .env
 .vercel
+
+# Firebase service account — a private key. Never commit it.
+firebase-admin-config.json
+*-firebase-adminsdk-*.json
 uploads/
 logs/
 dist/

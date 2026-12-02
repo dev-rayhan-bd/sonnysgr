@@ -27,6 +27,9 @@ export const ENUM_PRODUCT_TYPE = {
   // SNEAKERS: "Sneaker",
   SHOES: "Shoes",
   CLOTHING: "Clothing",
+  // The app has always shown an Accessories chip; without this value no product could ever
+  // be filed under it, so the chip returned an empty grid no matter what the store listed.
+  ACCESSORIES: "Accessories",
 };
 
 export const ENUM_SUBSCRIPTION_TYPE = {
@@ -116,11 +119,17 @@ export const ENUM_NOTIFICATION_TYPE = {
   SENT_MESSAGE: "SENT_MESSAGE",
   CANCELLED_PAIR_REQUEST: "CANCELLED_PAIR_REQUEST",
   ADMIN_MESSAGE: "ADMIN_MESSAGE",
+  ACCOUNT_APPROVAL: "ACCOUNT_APPROVAL",
   STORE_REVIEW_UPDATE: "STORE_REVIEW_UPDATE",
   DROP_REVIEW_UPDATE: "DROP_REVIEW_UPDATE",
   DROP_REMINDER: "DROP_REMINDER",
   RESTOCK_ALERT: "RESTOCK_ALERT",
   PRICE_DROP: "PRICE_DROP",
+  // Store marketing broadcasts (Module 17.4)
+  PROMOTION_FLASH_SALE: "PROMOTION_FLASH_SALE",
+  PROMOTION_NEW_ARRIVAL: "PROMOTION_NEW_ARRIVAL",
+  PROMOTION_EXCLUSIVE_DROP: "PROMOTION_EXCLUSIVE_DROP",
+  PROMOTION_ANNOUNCEMENT: "PROMOTION_ANNOUNCEMENT",
   REFUND_APPROVED: "REFUND_APPROVED",
   REFUND_REJECTED: "REFUND_REJECTED",
   DISPUTE_RESOLVED: "DISPUTE_RESOLVED",
@@ -155,6 +164,13 @@ export const ENUM_PROMOTION_SEND_METHOD = {
   SEND_NOW: "Send Now",
   SCHEDULED: "Scheduled",
   SAVE_DRAFT: "Save Draft",
+};
+
+// REQUIREMENTS 17.2 discount schedules: "% off", "$ off" and store-written terms
+export const ENUM_PROMOTION_DISCOUNT_KIND = {
+  PERCENT: "PERCENT",
+  AMOUNT: "AMOUNT",
+  CUSTOM: "CUSTOM",
 };
 
 export const ENUM_PROMOTION_STATUS = {

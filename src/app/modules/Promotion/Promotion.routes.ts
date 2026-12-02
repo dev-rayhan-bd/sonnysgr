@@ -1,6 +1,7 @@
 import express from "express";
 import { auth, authorizeUser } from "../../middleware/auth";
 import validateRequest from "../../middleware/validateRequest";
+import parseFormData from "../../middleware/parseFormData";
 import PromotionValidations from "./Promotion.validation";
 import PromotionController from "./Promotion.controller";
 import { uploadPromotionalImage } from "../../middleware/multerMiddleware";
@@ -12,6 +13,8 @@ PromotionRouter.post(
   "/send-new-promotion",
   auth(["Retailer"]),
   uploadPromotionalImage.array("promotion-image", 5),
+  // Accepts the whole body in a single `data` JSON field next to the files, or flat fields
+  parseFormData(),
   validateRequest(PromotionValidations.createNewPromotionValidation),
   PromotionController.createNewPromotionController
 );
@@ -20,15 +23,33 @@ PromotionRouter.patch(
   "/edit-promotion/:id",
   auth(["Retailer"]),
   uploadPromotionalImage.array("promotion-image", 5),
+  parseFormData(),
   validateRequest(PromotionValidations.editPromotionValidation),
   PromotionController.editPromotion
 );
 
-// Retailer gets their promotions list (supports QueryBuilder search/sort/filter)
+// Promotions screen: tab filter (All/Active/Scheduled/Draft/Ended), search, and header stats
 PromotionRouter.get(
   "/get-all-promotion",
   auth(["Retailer"]),
+  validateRequest(PromotionValidations.promotionListQueryValidation),
   PromotionController.getAllPreviousPromotion
+);
+
+// Same payload under the name the History screen uses
+PromotionRouter.get(
+  "/history",
+  auth(["Retailer"]),
+  validateRequest(PromotionValidations.promotionListQueryValidation),
+  PromotionController.getAllPreviousPromotion
+);
+
+// Send a saved draft, now or scheduled
+PromotionRouter.patch(
+  "/publish-promotion/:id",
+  auth(["Retailer"]),
+  validateRequest(PromotionValidations.publishPromotionValidation),
+  PromotionController.publishPromotionController
 );
 
 // Audience Reach Preview for "Review your promotion" UI screen

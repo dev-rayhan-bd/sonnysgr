@@ -4,6 +4,7 @@ import { RetailerOrderFulfillmentSubService } from './subServices/RetailerOrderF
 import { OrderHoldSubService } from './subServices/OrderHoldSubService';
 import { BuyerOrderSubService } from './subServices/BuyerOrderSubService';
 import { OrderPickupVerificationSubService } from './subServices/OrderPickupVerificationSubService';
+import { HoldPolicySubService } from './subServices/HoldPolicySubService';
 
 /**
  * Order Facade Service: High-Level Orchestrator
@@ -44,6 +45,11 @@ export class OrderFacadeService {
   }
 
   // --- Holds & Countdown Reservations (Module 9) ---
+  /** The "Hold with Deposit" sheet: duration options, deposit, pay-in-store, refund rules. */
+  static async getHoldOptions(productId: string, query: Record<string, any>) {
+    return await HoldPolicySubService.getHoldOptions(productId, query);
+  }
+
   static async getMyActiveHolds(buyerId: string) {
     return await OrderHoldSubService.getMyActiveHolds(buyerId);
   }

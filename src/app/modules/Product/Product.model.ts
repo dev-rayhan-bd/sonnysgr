@@ -8,6 +8,12 @@ import { getAvailability } from "../../middleware/mongooseMiddleware";
 const ProductSchema = new Schema<IProduct>({
   retailerId: { type: Schema.Types.ObjectId, required: true, ref: "Retailer" },
   type: { type: String, enum: Object.values(ENUM_PRODUCT_TYPE), default: ENUM_PRODUCT_TYPE.SHOES },
+  /**
+   * The admin-managed category this product belongs to (the dropdown on the add form).
+   * Null on products saved before categories existed; those still answer a category filter
+   * through the category's `legacyType`, so nothing had to be migrated.
+   */
+  categoryId: { type: Schema.Types.ObjectId, ref: "Category", default: null, index: true },
   name: { type: String, required: true },
   description: { type: String, default: "" },
   price: { type: Number, required: true },

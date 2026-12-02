@@ -89,6 +89,14 @@ OrderRouter.post(
   OrderController.createHoldDepositOrderController
 );
 
+// What the "Hold with Deposit" sheet shows before the buyer commits
+OrderRouter.get(
+  "/hold-options/:productId",
+  auth(["Buyer"]),
+  validateRequest(OrderValidations.holdOptionsValidationSchema),
+  OrderController.getHoldOptionsController
+);
+
 OrderRouter.get(
   "/my-holds",
   auth(["Buyer"]),

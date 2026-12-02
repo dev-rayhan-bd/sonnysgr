@@ -44,8 +44,21 @@ const getAllPreviousPromotion = catchAsync(async (req, res) => {
     statusCode: 200,
     success: true,
     message: "Retrieved all promotion.",
-    data: result.data,
+    data: { stats: result.stats, promotions: result.data },
     meta: result.meta,
+  });
+});
+
+/** Send a saved draft, immediately or at a chosen time. */
+const publishPromotionController = catchAsync(async (req, res) => {
+  const { user } = req as AuthRequest;
+  const result = await PromotionServices.publishPromotionService(user, req.params.id, req.body);
+
+  sendResponse(res, {
+    statusCode: 200,
+    success: true,
+    message: "Promotion published successfully.",
+    data: result,
   });
 });
 
@@ -89,6 +102,7 @@ const PromotionController = {
   createNewPromotionController,
   editPromotion,
   getAllPreviousPromotion,
+  publishPromotionController,
   getBuyerPromotion,
   getAudiencePreview,
   endPromotionController,
