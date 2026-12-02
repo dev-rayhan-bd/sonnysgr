@@ -1,6 +1,8 @@
 import mongoose from "mongoose";
 import { ENUM_CART_STATUS, ENUM_PRODUCT_AVAILABILITY } from "../../../../utilities/enum";
 import CartModel from "../Cart.model";
+import { attachOffers } from "../../Promotion/Promotion.offers";
+import { roundMoney } from "../../OrderPayment/OrderPayment.constant";
 
 /**
  * Sub-Service dedicated to Cart Queries & Live Stock Verification
@@ -37,6 +39,8 @@ export class CartQuerySubService {
                 availability: 1,
                 variant: 1,
                 styleCode: 1,
+                type: 1,
+                categoryId: 1,
               },
             },
           ],
@@ -66,8 +70,30 @@ export class CartQuerySubService {
       { $sort: { createdAt: -1 } },
     ]);
 
+    // The price stored on a cart line is from when it was added. Checkout charges today's
+    // price under today's offer, so the cart shows that instead of the stale figure.
+    const listPriceOf = (item: any): number => {
+      const variant = item.product?.variant?.find(
+        (v: any) => String(v.size) === String(item.selectedSize)
+      );
+      return Number(variant?.price || item.product?.price) || item.unitPrice;
+    };
+
+    const pricedLines = await attachOffers(
+      cartItems
+        .filter((item: any) => item.product)
+        .map((item: any) => ({
+          ...item.product,
+          retailerId: item.retailerId,
+          price: listPriceOf(item),
+          cartItemId: String(item._id),
+        }))
+    );
+    const pricedByCartItem = new Map(pricedLines.map((line) => [line.cartItemId, line]));
+
     // Live Stock and Variant Validation Loop
     let subtotal = 0;
+    let promotionSavings = 0;
     let totalItems = 0;
     let hasOutOfStockItems = false;
 
@@ -92,7 +118,13 @@ export class CartQuerySubService {
         hasOutOfStockItems = true;
       }
 
-      subtotal += item.totalPrice;
+      const priced = pricedByCartItem.get(String(item._id));
+      const originalUnitPrice = priced ? priced.price : item.unitPrice;
+      const unitPrice = priced?.offer?.discountedPrice ?? originalUnitPrice;
+      const totalPrice = roundMoney(unitPrice * item.quantity);
+
+      subtotal += totalPrice;
+      promotionSavings += roundMoney((originalUnitPrice - unitPrice) * item.quantity);
       totalItems += item.quantity;
 
       return {
@@ -102,9 +134,11 @@ export class CartQuerySubService {
         brand: product?.brand || "",
         image: product?.images?.[0] || "",
         selectedSize: item.selectedSize,
-        unitPrice: item.unitPrice,
+        unitPrice,
+        originalUnitPrice,
+        offer: priced?.offer || null,
         quantity: item.quantity,
-        totalPrice: item.totalPrice,
+        totalPrice,
         availableStock: currentVariantStock,
         isAvailable,
         retailer: {
@@ -140,7 +174,8 @@ export class CartQuerySubService {
       cartItems: formattedCartItems,
       storeGroups,
       summary: {
-        subtotal,
+        subtotal: roundMoney(subtotal),
+        promotionSavings: roundMoney(promotionSavings),
         totalItems,
         storeCount: storeGroups.length,
         hasOutOfStockItems,

@@ -18,6 +18,7 @@ const OrderSchema = new Schema<IOrder>(
     subtotal: { type: Number, required: true },
     shippingCharge: { type: Number, required: true },
     discountAmount: { type: Number, required: true },
+    promotionSavings: { type: Number, default: 0 },
     totalAmount: { type: Number, required: true },
     totalItems: { type: Number, required: true },
 
@@ -95,6 +96,9 @@ const OrderItemSchema = new Schema<IOrderItem>(
     quantity: { type: Number, required: true },
     unitPrice: { type: Number, required: true },
     totalPrice: { type: Number, required: true },
+    originalUnitPrice: { type: Number, default: null },
+    promotionId: { type: Schema.Types.ObjectId, ref: "Promotion", default: null },
+    promotionLabel: { type: String, default: "" },
     pickupTime: { type: Date },
     // Fulfillment milestones (Module 18.3 order funnel: prep time & pickup completion)
     acceptedAt: { type: Date, default: null },

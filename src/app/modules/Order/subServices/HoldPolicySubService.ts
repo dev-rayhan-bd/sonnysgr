@@ -7,6 +7,7 @@ import { PendingOrderSubService } from "../../OrderPayment/subServices/PendingOr
 import { HOLD_DEPOSIT_RULES, roundMoney } from "../../OrderPayment/OrderPayment.constant";
 import { STORE_SETTINGS_LIMITS, DEFAULT_STORE_SETTINGS } from "../../Retailer/Retailer.constant";
 import { ENUM_PRODUCT_AVAILABILITY } from "../../../../utilities/enum";
+import { resolveOfferPrice } from "../../Promotion/Promotion.offers";
 
 /** Hold windows the sheet offers, clamped to what the store allows. */
 const DURATION_CHOICES = [1, 3, 6, 12, 24, 48, 72];
@@ -29,7 +30,7 @@ export class HoldPolicySubService {
     }
 
     const product = (await ProductModel.findById(productId)
-      .select("name images price variant retailerId availability")
+      .select("name brand styleCode type categoryId images price variant retailerId availability")
       .lean()) as any;
 
     if (!product) {
@@ -67,7 +68,10 @@ export class HoldPolicySubService {
       );
     }
 
-    const unitPrice = variant?.price || product.price;
+    // Same offer the checkout applies, so the deposit quoted here is the one charged
+    const listPrice = variant?.price || product.price;
+    const priced = await resolveOfferPrice(product, listPrice);
+    const unitPrice = roundMoney(priced.unitPrice);
     const totalAmount = roundMoney(unitPrice * quantity);
 
     // The same call the checkout makes, so the sheet cannot quote a rejected number
@@ -86,7 +90,9 @@ export class HoldPolicySubService {
         selectedSize: requestedSize ?? null,
         quantity,
         unitPrice,
+        originalUnitPrice: listPrice,
         totalAmount,
+        offer: priced.offer,
       },
       store: {
         _id: store._id,

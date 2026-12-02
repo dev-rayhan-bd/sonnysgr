@@ -8,6 +8,7 @@ import { TCheckoutCartPayload } from "../Cart.interface";
 import OrderPaymentFacadeService from "../../OrderPayment/OrderPaymentFacadeService";
 import { IPlaceOrderPayload } from "../../OrderPayment/OrderPayment.interface";
 import { resolvePromoDiscount, roundMoney } from "../../OrderPayment/OrderPayment.constant";
+import { CartQuerySubService } from "./CartQuerySubService";
 
 /**
  * Sub-Service dedicated to Promo Application & Multi-Vendor Cart Checkout
@@ -30,17 +31,15 @@ export class CartCheckoutSubService {
 
     const code = promoCode.trim().toUpperCase();
 
-    // Fetch active cart items
-    const cartItems = await CartModel.find({
-      buyerId: profileId,
-      status: ENUM_CART_STATUS.ACTIVE,
-    }).lean();
+    // The live cart total (today's prices, store offers applied): the figure checkout
+    // applies the code to, so the quote here matches the charge
+    const cart = await CartQuerySubService.getMyCart(profileId);
 
-    if (!cartItems.length) {
+    if (!cart.cartItems.length) {
       throw new AppError(StatusCodes.BAD_REQUEST, "Your cart is empty.");
     }
 
-    const subtotal = roundMoney(cartItems.reduce((sum, item) => sum + item.totalPrice, 0));
+    const subtotal = cart.summary.subtotal;
 
     const promo = resolvePromoDiscount(code, subtotal);
     if (!promo) {

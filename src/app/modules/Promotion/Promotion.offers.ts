@@ -11,8 +11,9 @@ import { ENUM_PROMOTION_DISCOUNT_KIND, ENUM_PROMOTION_STATUS } from '../../../ut
  * browsed normally showed full price. These helpers resolve, for a batch of products, which
  * active promotion applies to each and what it costs under that offer.
  *
- * The discount is descriptive: checkout still charges `price`. The UI must present it as the
- * store's advertised offer, not as a price the API will honour.
+ * Checkout charges the discounted price through `resolveOfferPrice`, so the figure a buyer sees
+ * here is the figure Stripe takes. A CUSTOM offer ("Buy one get one") has no number to apply and
+ * is honoured by the store at pickup.
  */
 
 /** The product fields a promotion is matched against. */
@@ -145,11 +146,16 @@ export const activePromotionsForStores = async (
   const byStore = new Map<string, any[]>();
   if (!ids.length) return byStore;
 
+  // The window is checked here too: the expiry cron runs every 10 minutes, and a price must
+  // not stay discounted for those minutes after the store's stated end time.
+  const now = new Date();
   const promotions = await PromotionModel.find({
     retailerID: { $in: ids },
     status: ENUM_PROMOTION_STATUS.ACTIVE,
     isActive: true,
     discount: { $ne: null },
+    startAt: { $lte: now },
+    expiresAt: { $gt: now },
   })
     .select('retailerID title discount targeting expiresAt')
     .lean<any[]>();
@@ -189,4 +195,21 @@ export const attachOffer = async <T extends IOfferableProduct>(
   return withOffer;
 };
 
-export default { attachOffers, attachOffer, activePromotionsForStores };
+/**
+ * What one unit costs right now under the store's best running offer.
+ *
+ * `unitPrice` is the size's own price, which can differ from the product's list price, so the
+ * offer is worked out against it rather than against `product.price`.
+ */
+export const resolveOfferPrice = async (product: IOfferableProduct, unitPrice: number) => {
+  const { offer } = await attachOffer({ ...product, price: unitPrice });
+  const discounted = offer?.discountedPrice;
+
+  return {
+    unitPrice: discounted === null || discounted === undefined ? unitPrice : discounted,
+    originalUnitPrice: unitPrice,
+    offer,
+  };
+};
+
+export default { attachOffers, attachOffer, activePromotionsForStores, resolveOfferPrice };

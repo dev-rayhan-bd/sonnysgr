@@ -7,6 +7,8 @@ export interface IOrder {
   subtotal: number;
   shippingCharge: number;
   discountAmount: number;
+  /** What store promotions took off the list prices; already reflected in `subtotal`. */
+  promotionSavings?: number;
   totalAmount: number;
   totalItems: number;
   orderStatus: string;
@@ -49,8 +51,13 @@ export interface IOrderItem {
   };
   selectedSize: number | string;
   quantity: number;
+  /** The price charged, after any store promotion. */
   unitPrice: number;
   totalPrice: number;
+  /** The size's price before the promotion; equals `unitPrice` when no offer applied. */
+  originalUnitPrice?: number;
+  promotionId?: Types.ObjectId | null;
+  promotionLabel?: string;
   pickupTime?: Date;
   acceptedAt?: Date | null;
   readyAt?: Date | null;

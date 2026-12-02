@@ -333,7 +333,7 @@ export class BuyerStorePageSubService {
     return promotion;
   }
 
-  /** What the buyer pays under the offer. Descriptive only — checkout still charges `price`. */
+  /** The banner's own discount on the list price. Each card's `offer` carries the price checkout charges. */
   private static priceWithDiscount(price: number, discount: any) {
     if (!discount?.kind) return null;
 

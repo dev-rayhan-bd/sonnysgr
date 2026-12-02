@@ -25,6 +25,7 @@ import {
   IShippingAddressInput,
 } from "../OrderPayment.interface";
 import { shortRef } from "../OrderPayment.utils";
+import { IProductOffer, resolveOfferPrice } from "../../Promotion/Promotion.offers";
 
 const PICKUP_ADDRESS = {
   name: "In-Store Pickup",
@@ -48,11 +49,17 @@ interface IPricedLine {
     brand?: string;
     images?: string[];
     price: number;
+    styleCode?: string;
+    type?: string;
+    categoryId?: mongoose.Types.ObjectId | null;
     variant?: { size: string; price?: number }[];
   };
   size: string;
   quantity: number;
+  /** What is charged, after the store's running promotion. */
   unitPrice: number;
+  originalUnitPrice: number;
+  offer: IProductOffer | null;
 }
 
 /**
@@ -69,7 +76,7 @@ export class PendingOrderSubService {
       throw new AppError(StatusCodes.BAD_REQUEST, `Invalid product id: ${item.productId}`);
     }
     const product = (await ProductModel.findById(item.productId)
-      .select("retailerId name brand images price variant")
+      .select("retailerId name brand images price variant styleCode type categoryId")
       .session(session)
       .lean()) as IPricedLine["product"] | null;
     if (!product) {
@@ -82,15 +89,45 @@ export class PendingOrderSubService {
       throw new AppError(StatusCodes.BAD_REQUEST, `Size ${size} unavailable for product: ${product.name}`);
     }
 
-    const unitPrice = roundMoney(Number(variant.price || product.price));
-    if (!(unitPrice > 0)) {
+    const listPrice = roundMoney(Number(variant.price || product.price));
+    if (!(listPrice > 0)) {
       throw new AppError(StatusCodes.BAD_REQUEST, `${product.name} has no valid price.`);
+    }
+
+    // The store's running promotion is applied here, so every checkout path charges it
+    const priced = await resolveOfferPrice(product, listPrice);
+    const unitPrice = roundMoney(priced.unitPrice);
+    if (!(unitPrice > 0)) {
+      throw new AppError(
+        StatusCodes.BAD_REQUEST,
+        `The current offer brings ${product.name} to $0, which cannot be paid online. Ask the store to adjust the offer.`
+      );
     }
 
     // Atomic check-and-reserve (409 if someone else took the last pair)
     await ProductInventorySubService.reserveSizeStock(String(product._id), size, item.quantity, session);
 
-    return { product, size, quantity: item.quantity, unitPrice };
+    return {
+      product,
+      size,
+      quantity: item.quantity,
+      unitPrice,
+      originalUnitPrice: listPrice,
+      offer: priced.offer,
+    };
+  }
+
+  /** The offer fields every order item carries, so fulfilment and refunds see what was applied. */
+  private static offerFields(line: IPricedLine) {
+    return {
+      originalUnitPrice: line.originalUnitPrice,
+      promotionId: line.offer ? new mongoose.Types.ObjectId(line.offer.promotionId) : null,
+      promotionLabel: line.offer?.label || "",
+    };
+  }
+
+  private static savingsOf(line: IPricedLine) {
+    return roundMoney((line.originalUnitPrice - line.unitPrice) * line.quantity);
   }
 
   private static snapshot(line: IPricedLine) {
@@ -115,6 +152,7 @@ export class PendingOrderSubService {
     }
 
     const subtotal = roundMoney(lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0));
+    const promotionSavings = roundMoney(lines.reduce((sum, l) => sum + this.savingsOf(l), 0));
     const shippingCharge = shippingAddress ? ORDER_SHIPPING_CHARGE : 0;
     let appliedDiscount = 0;
     if (promoCode && promoCode.trim()) {
@@ -136,6 +174,7 @@ export class PendingOrderSubService {
           subtotal,
           shippingCharge,
           discountAmount: appliedDiscount,
+          promotionSavings,
           totalAmount,
           totalItems: lines.reduce((sum, l) => sum + l.quantity, 0),
           orderStatus: ENUM_ORDER_STATUS.PENDING_PAYMENT,
@@ -160,6 +199,7 @@ export class PendingOrderSubService {
         quantity: line.quantity,
         unitPrice: line.unitPrice,
         totalPrice: roundMoney(line.unitPrice * line.quantity),
+        ...this.offerFields(line),
         status: ENUM_ORDER_ITEM_STATUS.PENDING_PAYMENT,
         pickupTime: now,
       })),
@@ -219,6 +259,7 @@ export class PendingOrderSubService {
           subtotal: totalAmount,
           shippingCharge: 0,
           discountAmount: 0,
+          promotionSavings: this.savingsOf(line),
           totalAmount,
           totalItems: quantity,
           orderStatus: ENUM_ORDER_STATUS.PENDING_PAYMENT,
@@ -247,6 +288,7 @@ export class PendingOrderSubService {
           quantity,
           unitPrice: line.unitPrice,
           totalPrice: totalAmount,
+          ...this.offerFields(line),
           status: ENUM_ORDER_ITEM_STATUS.PENDING_PAYMENT,
           pickupTime: now,
         },

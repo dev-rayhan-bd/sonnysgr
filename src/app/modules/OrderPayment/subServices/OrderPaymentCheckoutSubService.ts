@@ -4,7 +4,13 @@ import { StatusCodes } from "http-status-codes";
 import AppError from "../../../errors/AppError";
 import OrderPaymentModel from "../OrderPayment.model";
 import BuyerModel from "../../Buyer/Buyer.model";
-import { ORDER_PAYMENT_STATUS, ORDER_PAYMENT_TYPE, TOrderPaymentType, toCents } from "../OrderPayment.constant";
+import {
+  ORDER_PAYMENT_STATUS,
+  ORDER_PAYMENT_TYPE,
+  roundMoney,
+  TOrderPaymentType,
+  toCents,
+} from "../OrderPayment.constant";
 import {
   IBuyNowPayload,
   ICheckoutRedirects,
@@ -115,7 +121,10 @@ export class OrderPaymentCheckoutSubService {
 
       let checkoutLines: ICheckoutLine[] = lines.map((line) => ({
         name: `${line.product.name} — size ${line.size}`,
-        description: line.product.brand,
+        description:
+          line.offer?.label && line.unitPrice < line.originalUnitPrice
+            ? `${line.offer.label} (was $${line.originalUnitPrice.toFixed(2)})`
+            : line.product.brand,
         unitAmountCents: toCents(line.unitPrice),
         quantity: line.quantity,
       }));
@@ -146,6 +155,7 @@ export class OrderPaymentCheckoutSubService {
           subtotal: order.subtotal,
           shippingCharge: order.shippingCharge,
           discountAmount: order.discountAmount,
+          promotionSavings: order.promotionSavings || 0,
           totalAmount: order.totalAmount,
         },
       };
@@ -195,6 +205,8 @@ export class OrderPaymentCheckoutSubService {
         ],
         paymentBreakdown: {
           totalAmount: order.totalAmount,
+          originalAmount: roundMoney(line.originalUnitPrice * line.quantity),
+          promotionSavings: order.promotionSavings || 0,
           depositAmount: deposit,
           remainingBalanceAtCounter: Math.max(0, Math.round((order.totalAmount - deposit) * 100) / 100),
           holdingHours,
