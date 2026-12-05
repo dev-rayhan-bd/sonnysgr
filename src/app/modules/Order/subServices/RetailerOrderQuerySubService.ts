@@ -5,6 +5,8 @@ import { IJwtPayload } from '../../../../interface/jwt.interface';
 import { OrderItemModel, OrderModel } from '../Order.model';
 import { RETAILER_ORDER_STAGE_STATUSES, getRetailerStageStatusFilter } from '../Order.constant';
 import { withHoldBalance } from '../../OrderPayment/OrderPayment.constant';
+import { AnalyticsFunnelSubService } from '../../Analytics/subServices/AnalyticsFunnelSubService';
+import { RetailerStoreSettingsSubService } from '../../Retailer/subServices/RetailerStoreSettingsSubService';
 
 /**
  * Sub-Service dedicated to Retailer 4-Stage Orders Feeds & Performance Metrics
@@ -76,6 +78,38 @@ export class RetailerOrderQuerySubService {
           totalPrice: 1,
           status: 1,
           createdAt: 1,
+          // The real moment each stage was reached, so Ready shows when it became ready (not
+          // when it was ordered). updatedAt changes on any write; prefer the stage stamps.
+          updatedAt: 1,
+          acceptedAt: { $ifNull: ['$acceptedAt', null] },
+          readyAt: { $ifNull: ['$readyAt', null] },
+          completedAt: { $ifNull: ['$completedAt', null] },
+          // Set by "Mark ready": when the buyer must collect by
+          pickupDeadline: { $cond: [{ $ifNull: ['$readyAt', false] }, '$pickupTime', null] },
+          orderTotal: { $ifNull: ['$parentOrder.totalAmount', null] },
+          // Hold card: what the buyer already paid online and what is left to pay at the counter
+          depositPaid: {
+            $cond: [{ $eq: ['$parentOrder.orderType', 'Hold'] }, { $ifNull: ['$parentOrder.partialPayment', 0] }, null],
+          },
+          remainingBalanceAtCounter: {
+            $cond: [
+              { $eq: ['$parentOrder.orderType', 'Hold'] },
+              {
+                $cond: [
+                  { $eq: ['$parentOrder.orderStatus', 'Completed'] },
+                  0,
+                  {
+                    $round: [
+                      { $max: [0, { $subtract: ['$parentOrder.totalAmount', { $ifNull: ['$parentOrder.partialPayment', 0] }] }] },
+                      2,
+                    ],
+                  },
+                ],
+              },
+              null,
+            ],
+          },
+          holdingStartTime: '$parentOrder.holdingStartTime',
           holdingEndTime: '$parentOrder.holdingEndTime',
           productName: { $ifNull: ['$productSnapshot.name', '$product.name'] },
           productImage: { $ifNull: ['$productSnapshot.image', { $arrayElemAt: ['$product.images', 0] }] },
@@ -90,7 +124,7 @@ export class RetailerOrderQuerySubService {
     todayStart.setHours(0, 0, 0, 0);
 
     // Parallel fetch: current stage orders + live badge counts & today metrics
-    const [orders, metricsAggregation] = await Promise.all([
+    const [orders, metricsAggregation, measuredPrep, storeSettings] = await Promise.all([
       OrderItemModel.aggregate(pipeline),
       OrderItemModel.aggregate([
         { $match: { retailerId: retailerObjectId } },
@@ -119,6 +153,9 @@ export class RetailerOrderQuerySubService {
           },
         },
       ]),
+      // Real average accept -> ready time; the store's configured prep time until there is data
+      AnalyticsFunnelSubService.getAveragePrepMinutes(profileId),
+      RetailerStoreSettingsSubService.getSettingsInternal(profileId),
     ]);
 
     const metricsFacet = metricsAggregation[0] || {};
@@ -134,7 +171,7 @@ export class RetailerOrderQuerySubService {
       activeTab: stage,
       metrics: {
         todayOrdersCount,
-        averagePrepTimeMinutes: 8, // Average prep time in minutes matching UI specs
+        averagePrepTimeMinutes: measuredPrep ?? storeSettings.prepTimeMinutes,
         badgeCounts,
       },
       orders,

@@ -4,7 +4,7 @@ import AppError from '../../../errors/AppError';
 import { IJwtPayload } from '../../../../interface/jwt.interface';
 import { OrderItemModel, OrderModel } from '../Order.model';
 import { ENUM_ORDER_ITEM_STATUS, ENUM_ORDER_STATUS, ENUM_ORDER_TYPE } from '../../../../utilities/enum';
-import { RETAILER_ORDER_STAGE_STATUSES, generatePickupCode, normalisePickupCode } from '../Order.constant';
+import { RETAILER_COMPLETABLE_STATUSES, generatePickupCode, normalisePickupCode } from '../Order.constant';
 import { RetailerOrderFulfillmentSubService } from './RetailerOrderFulfillmentSubService';
 import { OrderNotificationSubService } from './OrderNotificationSubService';
 
@@ -70,7 +70,7 @@ export class OrderPickupVerificationSubService {
     }
 
     const readyIds = storeItems
-      .filter((i) => RETAILER_ORDER_STAGE_STATUSES.READY.includes(i.status))
+      .filter((i) => RETAILER_COMPLETABLE_STATUSES.includes(i.status))
       .map((i) => i._id);
 
     if (!readyIds.length) {
@@ -86,7 +86,7 @@ export class OrderPickupVerificationSubService {
     try {
       await session.withTransaction(async () => {
         await OrderItemModel.updateMany(
-          { _id: { $in: readyIds }, status: { $in: RETAILER_ORDER_STAGE_STATUSES.READY } },
+          { _id: { $in: readyIds }, status: { $in: RETAILER_COMPLETABLE_STATUSES } },
           { $set: { status: ENUM_ORDER_ITEM_STATUS.COMPLETED, completedAt: new Date() } },
           { session }
         );

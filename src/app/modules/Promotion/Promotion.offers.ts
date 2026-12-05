@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import PromotionModel from './Promotion.model';
 import escapeRegex from '../../../utilities/escapeRegex';
+import { withFlatAttributes } from '../Product/Product.attributes';
 import { ENUM_PROMOTION_DISCOUNT_KIND, ENUM_PROMOTION_STATUS } from '../../../utilities/enum';
 
 /**
@@ -181,8 +182,10 @@ export const attachOffers = async <T extends IOfferableProduct>(
 
   const byStore = await activePromotionsForStores(products.map((p) => p.retailerId as string));
 
+  // Every buyer product read passes through here, so this is also where condition/colorway
+  // are lifted next to the nested sneakerAttributes the document stores them in.
   return products.map((product) => ({
-    ...product,
+    ...withFlatAttributes(product),
     offer: bestOfferFor(byStore.get(String(product.retailerId)) || [], product),
   }));
 };

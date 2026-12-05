@@ -11,7 +11,7 @@ import { runInTransaction } from '../../OrderPayment/OrderPayment.utils';
 import { ENUM_ORDER_ITEM_STATUS, ENUM_ORDER_STATUS } from '../../../../utilities/enum';
 import { BuyerLoyaltySubService } from '../../Buyer/subServices/BuyerLoyaltySubService';
 import { BuyerReferralSubService } from '../../Buyer/subServices/BuyerReferralSubService';
-import { RETAILER_ORDER_STAGE_STATUSES } from '../Order.constant';
+import { RETAILER_COMPLETABLE_STATUSES, RETAILER_NEW_ORDER_STATUSES } from '../Order.constant';
 import { RetailerStoreSettingsSubService } from '../../Retailer/subServices/RetailerStoreSettingsSubService';
 
 /**
@@ -28,7 +28,8 @@ export class RetailerOrderFulfillmentSubService {
       {
         _id: orderItemId,
         retailerId: profileId,
-        status: { $in: RETAILER_ORDER_STAGE_STATUSES.NEEDS_ACTION },
+        // Only unanswered orders: Processing now shares the Needs Action tab and must not be re-accepted
+        status: { $in: RETAILER_NEW_ORDER_STATUSES },
       },
       { $set: { status: ENUM_ORDER_ITEM_STATUS.PROCESSING, acceptedAt: new Date() } },
       { new: true }
@@ -99,7 +100,7 @@ export class RetailerOrderFulfillmentSubService {
         _id: orderItemId,
         retailerId: profileId,
         // Holds are finalised via the hold-settlement flow (balance payment), not here
-        status: { $in: RETAILER_ORDER_STAGE_STATUSES.READY },
+        status: { $in: RETAILER_COMPLETABLE_STATUSES },
       },
       { $set: { status: ENUM_ORDER_ITEM_STATUS.COMPLETED, completedAt: new Date() } },
       { new: true }

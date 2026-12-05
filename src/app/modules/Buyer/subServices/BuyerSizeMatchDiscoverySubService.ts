@@ -112,7 +112,9 @@ export class BuyerSizeMatchDiscoverySubService {
           images: "$matchedProducts.images",
           category: "$matchedProducts.category",
           styleCode: "$matchedProducts.styleCode",
-          colorway: "$matchedProducts.sneakerAttributes.colorway",
+          colorway: { $ifNull: ["$matchedProducts.sneakerAttributes.colorway", ""] },
+          condition: { $ifNull: ["$matchedProducts.sneakerAttributes.condition", null] },
+          sneakerAttributes: "$matchedProducts.sneakerAttributes",
           targetSize,
           stockVariants: {
             $filter: {

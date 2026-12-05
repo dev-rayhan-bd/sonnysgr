@@ -11,6 +11,7 @@ import { ENUM_PRODUCT_AVAILABILITY } from "../../../../utilities/enum";
 import AppError from "../../../errors/AppError";
 import { StatusCodes } from "http-status-codes";
 import { attachOffers } from "../../Promotion/Promotion.offers";
+import { withFlatAttributes } from "../../Product/Product.attributes";
 
 /**
  * Sub-Service dedicated to Buyer Engagement Feeds:
@@ -155,7 +156,7 @@ export class BuyerEngagementSubService {
       .limit(10)
       .lean();
 
-    return { followedRetailerProduct: products };
+    return { followedRetailerProduct: (products as any[]).map(withFlatAttributes) };
   }
 
   /**

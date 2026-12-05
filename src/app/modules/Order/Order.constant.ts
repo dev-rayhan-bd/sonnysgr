@@ -28,14 +28,16 @@ const LEGACY_STATUSES = {
  * Single source of truth: Retailer 4-stage UI tabs -> OrderItem.status values.
  * Used by the retailer order feed, stage counters, fulfillment transitions and financial stats.
  */
+/** New orders the store has not answered yet: the only ones "Accept" applies to. */
+export const RETAILER_NEW_ORDER_STATUSES = [ENUM_ORDER_ITEM_STATUS.PLACED, ...LEGACY_STATUSES.NEEDS_ACTION];
+
 export const RETAILER_ORDER_STAGE_STATUSES = {
-  NEEDS_ACTION: [ENUM_ORDER_ITEM_STATUS.PLACED, ...LEGACY_STATUSES.NEEDS_ACTION],
+  // Accepted-but-not-prepared (Processing) still waits on the store ("Mark ready"), so it
+  // belongs here. It used to sit in Ready, which showed unprepared orders as ready.
+  NEEDS_ACTION: [...RETAILER_NEW_ORDER_STATUSES, ENUM_ORDER_ITEM_STATUS.PROCESSING],
   HOLDS: [ENUM_ORDER_ITEM_STATUS.HOLDING, ...LEGACY_STATUSES.HOLDS],
-  READY: [
-    ENUM_ORDER_ITEM_STATUS.PROCESSING,
-    ENUM_ORDER_ITEM_STATUS.READY_FOR_PICKUP,
-    ...LEGACY_STATUSES.READY,
-  ],
+  // REQUIREMENTS 10.1: "Ready / Pickup Ready: Retailer confirms item is prepared"
+  READY: [ENUM_ORDER_ITEM_STATUS.READY_FOR_PICKUP, ...LEGACY_STATUSES.READY],
   HISTORY: [
     ENUM_ORDER_ITEM_STATUS.COMPLETED,
     ENUM_ORDER_ITEM_STATUS.DELIVERED,
@@ -43,6 +45,15 @@ export const RETAILER_ORDER_STAGE_STATUSES = {
     ...LEGACY_STATUSES.HISTORY,
   ],
 };
+
+/**
+ * Items the store may hand over (complete / verify pickup). Processing stays allowed, as it was
+ * when Processing lived in the Ready list: moving the tab must not block a pickup at the counter.
+ */
+export const RETAILER_COMPLETABLE_STATUSES = [
+  ENUM_ORDER_ITEM_STATUS.PROCESSING,
+  ...RETAILER_ORDER_STAGE_STATUSES.READY,
+];
 
 /** Map a UI tab label ("Needs Action" | "Holds" | "Ready" | "History") to a status filter. */
 export const getRetailerStageStatusFilter = (stage: string): Record<string, unknown> => {

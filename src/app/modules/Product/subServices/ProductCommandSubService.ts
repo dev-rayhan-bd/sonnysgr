@@ -9,6 +9,7 @@ import { uploadMultipleToCloud, deleteFromCloud } from '../../../../helper/cloud
 import { ENUM_PRODUCT_AVAILABILITY, ENUM_PRODUCT_TYPE } from '../../../../utilities/enum';
 import { ProductBarcodeSubService } from './ProductBarcodeSubService';
 import { resolveProductCategory } from '../Product.category';
+import { readSneakerAttributes } from '../Product.attributes';
 
 /**
  * Sub-Service dedicated to Product Creation, Updating, and Deletion
@@ -45,6 +46,10 @@ export class ProductCommandSubService {
     // The category dropdown. Accepts an id or a slug, and is validated before any upload so
     // a bad value fails fast instead of after images have gone to the cloud.
     const category = await resolveProductCategory(payload.categoryId ?? payload.category);
+
+    // Colorway / condition, read from the flat fields or `sneakerAttributes` (object or JSON
+    // string). Checked before any upload, so a bad condition fails fast.
+    const attrs = readSneakerAttributes(payload);
 
     // Barcodes scanned from the box (one per size); checked before any upload happens
     const barcodes = await ProductBarcodeSubService.assertBarcodesAvailable(
@@ -96,8 +101,8 @@ export class ProductCommandSubService {
         availability,
         variant: formattedVariants,
         sneakerAttributes: {
-          colorway: payload.colorway || payload.sneakerAttributes?.colorway || '',
-          condition: payload.condition || payload.sneakerAttributes?.condition || 'New',
+          colorway: attrs.colorway || '',
+          condition: attrs.condition || 'New',
         },
       };
 
@@ -150,6 +155,10 @@ export class ProductCommandSubService {
     if (!product) {
       throw new AppError(StatusCodes.NOT_FOUND, 'Product not found or unauthorized.');
     }
+
+    // Same reading as create (flat fields or `sneakerAttributes` object / JSON string).
+    // Done before any upload, so a bad condition cannot leave orphaned images behind.
+    const attrs = readSneakerAttributes(payload);
 
     const updateData: any = {};
     if (payload.name) updateData.name = payload.name;
@@ -215,14 +224,11 @@ export class ProductCommandSubService {
 
     if (payload.type) updateData.type = payload.type;
 
-    if (payload.colorway || payload.condition || payload.sneakerAttributes) {
-      const attrs = payload.sneakerAttributes || {};
-      if (payload.colorway || attrs.colorway) {
-        updateData['sneakerAttributes.colorway'] = payload.colorway || attrs.colorway;
-      }
-      if (payload.condition || attrs.condition) {
-        updateData['sneakerAttributes.condition'] = payload.condition || attrs.condition;
-      }
+    if (attrs.colorway !== undefined) {
+      updateData['sneakerAttributes.colorway'] = attrs.colorway;
+    }
+    if (attrs.condition) {
+      updateData['sneakerAttributes.condition'] = attrs.condition;
     }
 
     const oldPrice = product.price;
