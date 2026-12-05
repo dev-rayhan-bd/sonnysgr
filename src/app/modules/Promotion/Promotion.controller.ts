@@ -98,7 +98,20 @@ const endPromotionController = catchAsync(async (req, res) => {
   });
 });
 
+const deletePromotionController = catchAsync(async (req, res) => {
+  const { user } = req as AuthRequest;
+  const result = await PromotionServices.deletePromotionService(user, String(req.params.id));
+
+  sendResponse(res, {
+    statusCode: 200,
+    success: true,
+    message: "Draft promotion deleted successfully.",
+    data: result,
+  });
+});
+
 const PromotionController = {
+  deletePromotionController,
   createNewPromotionController,
   editPromotion,
   getAllPreviousPromotion,

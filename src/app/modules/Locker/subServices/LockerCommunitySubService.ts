@@ -84,7 +84,7 @@ export class LockerCommunitySubService {
     city?: string;
     brand?: string;
     size?: string;
-  }) {
+  }, viewerId?: string) {
     const page = Math.max(1, Number(query.page) || 1);
     const limit = Math.max(1, Number(query.limit) || 10);
     const skip = (page - 1) * limit;
@@ -93,6 +93,11 @@ export class LockerCommunitySubService {
       isPublic: true,
       status: { $in: ["IN_LOCKER", "OFFER_PENDING"] },
     };
+
+    // "Community" is other collectors: your own locker has its own screen (GET /locker/my-locker)
+    if (viewerId && Types.ObjectId.isValid(viewerId)) {
+      matchLocker.buyerId = { $ne: new Types.ObjectId(viewerId) };
+    }
 
     if (query.brand) {
       matchLocker.brand = { $regex: escapeRegex(query.brand), $options: "i" };

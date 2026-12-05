@@ -280,9 +280,24 @@ const updateProductRequestStatusController = catchAsync(async (req, res) => {
     });
 });
 
+const deletePairController = catchAsync(async (req, res) => {
+
+    const { user } = req as AuthRequest;
+
+    const result = await PairsFacadeService.deletePair(user, String(req.params.id));
+
+    sendResponse(res, {
+        statusCode: 200,
+        success: true,
+        message: "Pair deleted successfully.",
+        data: result,
+    });
+});
+
 const PairsController = {
     addNewPairsController,
     editPairsController,
+    deletePairController,
     getAllListedPairsController,
     getSinglePairDetailsController,
     browseB2BPairsController,

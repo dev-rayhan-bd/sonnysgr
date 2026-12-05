@@ -3,6 +3,7 @@ import { IPromotion } from './Promotion.interface';
 import { PromotionCommandSubService } from './subServices/PromotionCommandSubService';
 import { PromotionAudienceSubService } from './subServices/PromotionAudienceSubService';
 import { PromotionFeedSubService } from './subServices/PromotionFeedSubService';
+import { PromotionDraftSubService } from './subServices/PromotionDraftSubService';
 
 /**
  * Promotion Facade Service: High-Level Orchestrator
@@ -50,6 +51,10 @@ export class PromotionFacadeService {
 
   static async endPromotion(userDetails: IJwtPayload, promotionId: string) {
     return await PromotionCommandSubService.endPromotion(userDetails, promotionId);
+  }
+
+  static async deleteDraft(userDetails: IJwtPayload, promotionId: string) {
+    return await PromotionDraftSubService.deleteDraft(userDetails, promotionId);
   }
 
   // Feeds & Listings

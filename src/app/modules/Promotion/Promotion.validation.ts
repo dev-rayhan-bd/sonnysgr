@@ -221,7 +221,12 @@ const validateLatLongSchema = z.object({
   }),
 });
 
+const promotionIdParamValidation = z.object({
+  params: z.object({ id: z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid promotion id.") }),
+});
+
 const PromotionValidations = {
+  promotionIdParamValidation,
   createNewPromotionValidation,
   editPromotionValidation,
   publishPromotionValidation,

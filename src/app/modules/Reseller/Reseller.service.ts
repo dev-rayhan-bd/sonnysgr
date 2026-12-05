@@ -36,58 +36,6 @@ const resellerHomePageStatDataService = async (userDetails: IJwtPayload) => {
     };
 };
 
-//make an offer request to reseller's pair request
-const makeRequestForPairService = async (userDetails: IJwtPayload, payload: any) => {
-    const {profileId} = userDetails;
-
-    const {pairId, quantity, variant, askingPrice,offerPrice, validityHours, note, dealCompletionType} = payload;
-
-    const pair: any = await PairsModel.findById(pairId).lean();
-
-    if (!pair) {
-        throw new ApiError(404, "Pairs not found.");
-    }
-
-    if (pair.resellerId.toString() === profileId) {
-        throw new ApiError(400, "You cannot make a request for your own pairs.");
-    }
-
-    if (pair.quantity < quantity) {
-        throw new ApiError(400, "Requested quantity exceeds available quantity.");
-    }
-
-    const newPairRequest = new PairRequestModel({
-        resellerId: pair?.resellerId,
-        retailerId: profileId,
-        pairId,
-        quantity,
-        variant,
-        askingPrice: pair?.askingPrice,
-        offerHistory: [
-            {
-                offeredBy: ENUM_USER_Type.RETAILER,
-                price: offerPrice,
-                // note: note || ""
-            }
-        ],
-        status: ENUM_PAIR_REQUEST_STATUS.PENDING,
-        note,
-        validity: {
-            validForHours: validityHours,
-            from: new Date(),
-            to: new Date(Date.now() + validityHours * 60 * 60 * 1000)
-        },
-        // dealCompletionType
-    });
-
-    await newPairRequest.save();
-
-    //send notification to the reseller about the new pair request (this can be implemented using a notification service or system)
-
-    return newPairRequest;
-
-};
-
 //retailer profile
 const updateResellerProfileService = async (
     userDetails: IJwtPayload,
@@ -269,7 +217,6 @@ const approveResellerService = async (id: string) => {
 
 const ResellerServices = { 
     resellerHomePageStatDataService,
-    makeRequestForPairService,
     updateResellerProfileService,
     resellerProfileStatDataService,
     getResellerProfileService,

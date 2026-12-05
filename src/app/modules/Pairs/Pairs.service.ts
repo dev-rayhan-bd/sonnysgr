@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import ApiError from "../../../error/ApiError";
 import { uploadFilesToCloudUrls } from "../../../helper/cloudStorage";
 import notification from "../../../helper/notification";
@@ -303,8 +304,6 @@ const makeRequestForPairService = async (
     status,
   } = payload;
 
-  console.log("make request payload:", payload);
-
   const pair: any = await PairsModel.findById(pairId);
 
   if (!pair) {
@@ -315,19 +314,23 @@ const makeRequestForPairService = async (
     throw new ApiError(400, "You cannot make a request for your own pairs.");
   }
 
-  console.log("pair variant:", pair?.variant);
+  // Stock lives per gender/size, and accepting the request deducts from that variant,
+  // so a request without one could never be accepted.
+  if (!variant?.gender || variant?.size === undefined || variant?.size === null) {
+    throw new ApiError(400, "Select a variant (gender and size) to request this pair.");
+  }
 
   //check if the quantity is valid or not
   const pairStock = pair.variant.find(
     (item: any) =>
-      item?.size == variant?.size.toString() && item?.gender == variant?.gender,
+      item?.size == variant.size.toString() && item?.gender == variant.gender,
   );
 
   if (!pairStock) {
     throw new ApiError(404, "Selected variant not found to request pair.");
   }
 
-  if (pairStock?.stock < quantity) {
+  if (pairStock?.stock < (quantity ?? 1)) {
     throw new ApiError(
       400,
       "Your selected quantity exceeds pair's current stock.",
@@ -420,7 +423,9 @@ const getAllPairRequestsForReseller = async (
 
   let { status = "all", type, page, limit } = query;
 
-  let filter: Record<string, any> = { resellerId: profileId };
+  // Aggregate does not cast strings to ObjectId: matching the raw profileId string found
+  // nothing, so the reseller's Requests tab and "Needs your response" were always empty.
+  let filter: Record<string, any> = { resellerId: new mongoose.Types.ObjectId(profileId) };
 
   if (status !== "all") {
     filter.status = status;
@@ -472,6 +477,9 @@ const getAllPairRequestsForReseller = async (
               offerHistory: 1,
               validity: 1,
               createdAt: 1,
+              retailerId: 1,
+              pairId: 1,
+              agreedPrice: AGREED_PRICE_EXPR,
               retailer: 1,
               pair: 1,
             },
@@ -500,10 +508,62 @@ const getAllPairRequestsForReseller = async (
   };
 };
 
+/**
+ * The price the deal closes at: the last offer on the table. `askingPrice` is the listing's
+ * price, so returning it after a counter showed $100 for a deal agreed at $90.
+ */
+const agreedPriceOf = (pairRequest: { offerHistory?: { price?: number }[]; askingPrice?: number }) => {
+  const last = pairRequest.offerHistory?.[pairRequest.offerHistory.length - 1];
+  return last?.price ?? pairRequest.askingPrice;
+};
+
+/** Agreed price inside an aggregation: last offer, else the listing price. */
+const AGREED_PRICE_EXPR = { $ifNull: [{ $last: "$offerHistory.price" }, "$askingPrice"] };
+
 const getSInglePairRequestService = async (pairRequestId: string) => {
-  console.log(pairRequestId);
-  let request: any = await PairRequestModel.findById(pairRequestId).lean();
-  console.log(request);
+  if (!mongoose.Types.ObjectId.isValid(pairRequestId)) {
+    throw new ApiError(400, "Invalid request id.");
+  }
+
+  // Pair requests come back with the store, reseller and pair joined, as the list does
+  const [pairRequest] = await PairRequestModel.aggregate([
+    { $match: { _id: new mongoose.Types.ObjectId(pairRequestId) } },
+    {
+      $lookup: {
+        from: "retailers",
+        localField: "retailerId",
+        foreignField: "_id",
+        pipeline: [{ $project: { name: 1, image: 1, address: 1, averageRating: 1, badge: 1 } }],
+        as: "retailer",
+      },
+    },
+    { $unwind: { path: "$retailer", preserveNullAndEmptyArrays: true } },
+    {
+      $lookup: {
+        from: "resellers",
+        localField: "resellerId",
+        foreignField: "_id",
+        pipeline: [{ $project: { name: 1, image: 1, address: 1, badge: 1 } }],
+        as: "reseller",
+      },
+    },
+    { $unwind: { path: "$reseller", preserveNullAndEmptyArrays: true } },
+    {
+      $lookup: {
+        from: "pairs",
+        localField: "pairId",
+        foreignField: "_id",
+        pipeline: [
+          { $project: { name: 1, brand: 1, images: 1, askingPrice: 1, sneakerAttributes: 1, tshirtAttributes: 1 } },
+        ],
+        as: "pair",
+      },
+    },
+    { $unwind: { path: "$pair", preserveNullAndEmptyArrays: true } },
+    { $addFields: { agreedPrice: AGREED_PRICE_EXPR } },
+  ]);
+
+  let request: any = pairRequest || null;
 
   if (!request) {
     request = await ProductRequestModel.findById(pairRequestId)
@@ -618,7 +678,7 @@ const retailerAcceptPairRequest = async (
     }),
   ]);
 
-  return { status: pairRequest.status, price: pairRequest.askingPrice };
+  return { status: pairRequest.status, price: agreedPriceOf(pairRequest) };
 };
 
 const acceptPairRequest = async (
@@ -750,7 +810,7 @@ const acceptPairRequest = async (
 
     return {
       status: pairRequest?.status,
-      price: pairRequest?.askingPrice,
+      price: agreedPriceOf(pairRequest),
     };
   }
 
@@ -913,7 +973,7 @@ const cancelPairRequest = async (
 
     return {
       status: pairRequest?.status,
-      price: pairRequest?.askingPrice,
+      price: agreedPriceOf(pairRequest),
     };
   }
 
@@ -1043,7 +1103,7 @@ const rejectPairRequest = async (
 
     return {
       status: pairRequest?.status,
-      price: pairRequest?.askingPrice,
+      price: agreedPriceOf(pairRequest),
     };
   }
 

@@ -40,6 +40,8 @@ export const REFUND_REASON = {
   LATE_PAYMENT: "LATE_PAYMENT",
   AMOUNT_MISMATCH: "AMOUNT_MISMATCH",
   DISPUTE_RESOLUTION: "DISPUTE_RESOLUTION",
+  // A retailer approved the buyer's refund claim (Refund module)
+  REFUND_CLAIM_APPROVED: "REFUND_CLAIM_APPROVED",
 } as const;
 
 /** A refund is given up (status FAILED, needs an admin) after this many Stripe attempts. */

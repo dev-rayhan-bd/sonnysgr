@@ -128,7 +128,8 @@ const getNearbyCommunityLockers = catchAsync(async (req: Request, res: Response)
 });
 
 const getCommunityLockers = catchAsync(async (req: Request, res: Response) => {
-  const result = await LockerFacadeService.getCommunityLockers(req.query);
+  const user = (req as any).user as IJwtPayload;
+  const result = await LockerFacadeService.getCommunityLockers(req.query, user?.profileId);
 
   sendResponse(res, {
     statusCode: StatusCodes.OK,

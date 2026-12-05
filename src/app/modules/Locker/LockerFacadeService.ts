@@ -71,8 +71,8 @@ export class LockerFacadeService {
   }
 
   // Community Showcase & Social Collector Graph
-  static async getCommunityLockers(query: any) {
-    return LockerCommunitySubService.getCommunityLockers(query);
+  static async getCommunityLockers(query: any, viewerId?: string) {
+    return LockerCommunitySubService.getCommunityLockers(query, viewerId);
   }
 
   static async getCollectorPublicLocker(targetBuyerId: string, currentUserId?: string) {

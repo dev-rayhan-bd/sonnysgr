@@ -129,6 +129,10 @@ const updateProductRequestStatusValidationSchema = z.object({
   }),
 });
 
+const deletePairValidationSchema = z.object({
+  params: z.object({ id: z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid pair id.") }),
+});
+
 const proposeCounterOfferValidationSchema = z.object({
   body: z.object({
     pairRequestId: z.string().min(24, "Pair request ID must be a valid ObjectId"),
@@ -154,7 +158,8 @@ const PairsValidations = {
     makeRequestForPairValidationSchema,
     createProductRequestValidationSchema,
     updateProductRequestStatusValidationSchema,
-    proposeCounterOfferValidationSchema
+    proposeCounterOfferValidationSchema,
+    deletePairValidationSchema
  };
 
 export default PairsValidations;

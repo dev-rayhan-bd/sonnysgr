@@ -66,6 +66,14 @@ PromotionRouter.patch(
   PromotionController.endPromotionController
 );
 
+// Retailer deletes a Draft (scheduled/active/ended promotions are ended, not deleted)
+PromotionRouter.delete(
+  "/delete-promotion/:id",
+  auth(["Retailer"]),
+  validateRequest(PromotionValidations.promotionIdParamValidation),
+  PromotionController.deletePromotionController
+);
+
 // Buyer gets hyper-local drops feed
 PromotionRouter.get(
   "/get-buyer-promotion",

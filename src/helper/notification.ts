@@ -28,15 +28,18 @@ class NotificationService {
     // Emit real-time event & notification badge count
     try {
       const io = getIO();
+      // Socket rooms are keyed by the profileId *string*. Callers often pass an ObjectId,
+      // which never matches a room, so the event silently reached nobody.
+      const room = String(payload.toId);
       // 🔥 Emit to specific user room
-      io.to(payload.toId).emit("new-notification", notification);
+      io.to(room).emit("new-notification", notification);
 
       // 🔥 Emit updated unread notification count badge in real-time
       const unreadNotificationCount = await NotificationModel.countDocuments({
         toId: payload.toId,
         isSeen: false,
       });
-      io.to(payload.toId).emit("notification_badge_count", {
+      io.to(room).emit("notification_badge_count", {
         unreadNotificationCount,
       });
     } catch (err) {

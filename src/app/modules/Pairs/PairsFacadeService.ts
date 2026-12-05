@@ -1,6 +1,7 @@
 import { IJwtPayload } from "../../../interface/jwt.interface";
 import { PairsCommandSubService } from "./subServices/PairsCommandSubService";
 import { PairsQuerySubService } from "./subServices/PairsQuerySubService";
+import { PairsDeleteSubService } from "./subServices/PairsDeleteSubService";
 import PairsServices from "./Pairs.service";
 
 export class PairsFacadeService {
@@ -10,6 +11,10 @@ export class PairsFacadeService {
 
   static async editPairs(user: IJwtPayload, pairId: string, files: Express.Multer.File[] | undefined, payload: any) {
     return PairsCommandSubService.editPairs(user, pairId, files, payload);
+  }
+
+  static async deletePair(user: IJwtPayload, pairId: string) {
+    return PairsDeleteSubService.deletePair(user, pairId);
   }
 
   static async getMyListedPairs(user: IJwtPayload, query: any) {

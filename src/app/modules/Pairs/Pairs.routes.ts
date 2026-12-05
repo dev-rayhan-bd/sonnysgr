@@ -23,6 +23,14 @@ PairsRouter.patch(
   PairsController.editPairsController,
 );
 
+// Reseller deletes one of their own listings (refused while a request on it is open)
+PairsRouter.delete(
+  "/delete-pairs/:id",
+  auth(["Reseller"]),
+  validateRequest(PairsValidations.deletePairValidationSchema),
+  PairsController.deletePairController,
+);
+
 //get my listed pair
 PairsRouter.get(
   "/get-listed-pairs",

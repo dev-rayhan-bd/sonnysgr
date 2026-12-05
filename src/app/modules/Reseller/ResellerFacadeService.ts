@@ -2,7 +2,7 @@ import { IJwtPayload } from "../../../interface/jwt.interface";
 import { ResellerProfileSubService } from "./subServices/ResellerProfileSubService";
 import { ResellerDashboardSubService } from "./subServices/ResellerDashboardSubService";
 import { IVisibilityControls } from "./Reseller.interface";
-import ResellerService from "./Reseller.service";
+import PairsServices from "../Pairs/Pairs.service";
 
 export class ResellerFacadeService {
   static async getDashboardMetrics(user: IJwtPayload) {
@@ -37,6 +37,8 @@ export class ResellerFacadeService {
   }
 
   static async makeRequestForPair(user: IJwtPayload, payload: any) {
-    return ResellerService.makeRequestForPairService(user, payload);
+    // The Pairs module owns pair requests: it checks variant stock and notifies the reseller.
+    // The copy that used to live in Reseller.service did neither.
+    return PairsServices.makeRequestForPairService(user, payload);
   }
 }

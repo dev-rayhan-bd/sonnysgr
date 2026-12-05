@@ -50,13 +50,14 @@ const loginAdminService = async (payload: TLoginUser) => {
   // Service logic goes here
   const admin = await AdminModel.findOne({ email: email.trim().toLowerCase() });
 
+  // Wrong email and wrong password are the same 401 with the same message: a 404 told anyone
+  // probing the login which emails belong to an admin, and 403 means "authenticated, not allowed".
+  const INVALID_LOGIN = "Invalid email or password.";
+
   if (!admin) {
-    throw new ApiError(404, "This admin does not exist");
+    throw new ApiError(401, INVALID_LOGIN);
   }
 
-  if (admin.isBlocked) {
-    throw new ApiError(403, "This admin is blocked");
-  }
   // if (!user.isVerified) {
   //     throw new ApiError(
   //         403,
@@ -75,7 +76,12 @@ const loginAdminService = async (payload: TLoginUser) => {
 
   const isPasswordMatched = await bcrypt.compare(password, admin.password);
   if (!isPasswordMatched) {
-    throw new ApiError(403, "Password does not match");
+    throw new ApiError(401, INVALID_LOGIN);
+  }
+
+  // Checked only after the password, so it cannot be used to discover blocked admin accounts
+  if (admin.isBlocked) {
+    throw new ApiError(403, "This admin is blocked");
   }
 
   //generate token
