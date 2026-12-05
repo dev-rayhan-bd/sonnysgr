@@ -1,3 +1,5 @@
+import { ENUM_ORDER_STATUS, ENUM_ORDER_TYPE } from "../../../utilities/enum";
+
 /** What a Stripe Checkout session pays for. Sent as `metadata.paymentType`. */
 export const ORDER_PAYMENT_TYPE = {
   ORDER: "ORDER",
@@ -89,12 +91,14 @@ export const withHoldBalance = <
 >(
   order: T
 ) => {
-  const isHold = order.orderType === "HOLD" || order.orderStatus === "HOLDING";
+  // Stored values are "Hold" / "Holding" / "Completed"; upper-case literals never matched
+  const isHold =
+    order.orderType === ENUM_ORDER_TYPE.HOLD || order.orderStatus === ENUM_ORDER_STATUS.HOLDING;
   if (!isHold) return order;
 
   const depositPaid = roundMoney(order.partialPayment || 0);
   const remaining =
-    order.orderStatus === "COMPLETED"
+    order.orderStatus === ENUM_ORDER_STATUS.COMPLETED
       ? 0
       : roundMoney(Math.max(0, (order.totalAmount || 0) - depositPaid));
 

@@ -10,7 +10,7 @@ const submitHelpAndSupport = catchAsync(async (req, res) => {
     sendResponse(res, {
         statusCode: 201,
         success: true,
-        message: "Profile updated successfully",
+        message: "Your message has been sent. We will get back to you soon.",
         data: result,
     });
 });

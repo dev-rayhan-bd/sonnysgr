@@ -182,17 +182,23 @@ export class PromotionCommandSubService {
    * Unscheduled drafts leave startAt/expiresAt as null until published.
    */
   private static async saveDraftPromotion(payload: IPromotion) {
-    const hasWindowDates = Boolean(payload.scheduledAt || payload.startAt || (payload as any).endAt);
+    // Only an explicit start time fixes the window. The wizard always sends `endAt`, and that
+    // alone used to resolve the start to "now", so every draft got a startAt at creation.
+    const hasStart = Boolean(payload.scheduledAt || payload.startAt);
     let startAt: Date | null = null;
     let expiresAt: Date | null = null;
     let duration = Number(payload.duration) || 24;
 
-    if (hasWindowDates) {
+    if (hasStart) {
       const resolved = this.resolveWindow(payload, new Date());
       startAt = resolved.startAt;
       expiresAt = resolved.expiresAt;
       duration = resolved.duration;
     } else {
+      // Keep only the length the retailer picked; publishing turns it into a real window
+      if ((payload as any).endAt) {
+        duration = this.resolveWindow(payload, new Date()).duration;
+      }
       delete (payload as any).endAt;
     }
 
