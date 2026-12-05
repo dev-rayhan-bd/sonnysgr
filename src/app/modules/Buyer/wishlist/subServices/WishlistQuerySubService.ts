@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import { WishListModel } from "../../../Engagement/Engagement.model";
 import { ENUM_PRODUCT_AVAILABILITY } from "../../../../../utilities/enum";
+import { attachOffers } from "../../../Promotion/Promotion.offers";
 
 /**
  * Sub-Service dedicated to Wishlist & Wanted Grail Queries
@@ -31,6 +32,9 @@ export class WishlistQuerySubService {
             {
               $project: {
                 _id: 1,
+                retailerId: 1,
+                type: 1,
+                categoryId: 1,
                 name: 1,
                 brand: 1,
                 price: 1,
@@ -68,6 +72,14 @@ export class WishlistQuerySubService {
       { $sort: { createdAt: -1 } },
     ]);
 
+    const productsToOffer = items
+      .map((item: any) => item.product)
+      .filter((p: any) => Boolean(p && p._id && p.retailerId));
+    const offeredProducts = await attachOffers(productsToOffer);
+    const offerByProductId = new Map(
+      offeredProducts.map((p: any) => [String(p._id), p.offer ?? null])
+    );
+
     const formattedItems = items.map((item: any) => {
       const product = item.product;
       const desiredSize = item.desiredSize ? String(item.desiredSize) : null;
@@ -99,6 +111,7 @@ export class WishlistQuerySubService {
         brand: product?.brand || "",
         image: product?.images?.[0] || "",
         currentPrice: product?.price || 0,
+        offer: product?._id ? (offerByProductId.get(String(product._id)) ?? null) : null,
         availability: product?.availability || "Out of Stock",
         desiredSize: item.desiredSize,
         isInStock,

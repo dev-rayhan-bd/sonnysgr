@@ -5,6 +5,7 @@ import { IJwtPayload } from "../../../../interface/jwt.interface";
 import RetailerModel from "../../Retailer/Retailer.model";
 import BuyerModel from "../Buyer.model";
 import escapeRegex from "../../../../utilities/escapeRegex";
+import { attachOffers } from "../../Promotion/Promotion.offers";
 
 /**
  * Sub-Service dedicated to GoSNKR's Core USP: Hyper-Local Size-Match & Map Discovery
@@ -102,8 +103,11 @@ export class BuyerSizeMatchDiscoverySubService {
       {
         $project: {
           _id: "$matchedProducts._id",
+          retailerId: "$_id",
           name: "$matchedProducts.name",
           brand: "$matchedProducts.brand",
+          type: "$matchedProducts.type",
+          categoryId: "$matchedProducts.categoryId",
           price: "$matchedProducts.price",
           images: "$matchedProducts.images",
           category: "$matchedProducts.category",
@@ -146,7 +150,7 @@ export class BuyerSizeMatchDiscoverySubService {
 
     const result = await RetailerModel.aggregate(pipeline);
     const facetData = result[0] || {};
-    const data = facetData.data || [];
+    const data = await attachOffers(facetData.data || []);
     const total = facetData.totalCount?.[0]?.total || 0;
     const totalPage = Math.ceil(total / limit);
 

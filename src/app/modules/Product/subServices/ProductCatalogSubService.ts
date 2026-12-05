@@ -43,7 +43,7 @@ export class ProductCatalogSubService {
    * Get product details with Retailer Store Info via native MongoDB Aggregation ($lookup)
    * Strictly zero .populate()
    */
-  static async getProductDetailById(productId: string) {
+  static async getProductDetailById(productId: string, retailerId?: string) {
     if (!mongoose.Types.ObjectId.isValid(productId)) {
       throw new AppError(StatusCodes.BAD_REQUEST, 'Invalid product ID.');
     }
@@ -69,6 +69,7 @@ export class ProductCatalogSubService {
         $project: {
           name: 1,
           type: 1,
+          categoryId: 1,
           brand: 1,
           price: 1,
           images: 1,
@@ -90,7 +91,6 @@ export class ProductCatalogSubService {
           'retailer.storeSettings': 1,
         },
       },
-      { $unset: 'variant.costPrice' },
     ];
 
     const result = await ProductModel.aggregate(pipeline);
@@ -98,8 +98,20 @@ export class ProductCatalogSubService {
       throw new AppError(StatusCodes.NOT_FOUND, 'Product not found.');
     }
 
-    // The detail screen is where the buyer decides, so the running offer belongs here most
-    const product = result[0];
+    // The detail screen is where the buyer decides, so the running offer belongs here most.
+    // Only the owning retailer sees variant.costPrice (for editing inventory); buyers never do.
+    const raw = result[0];
+    const isOwnerRetailer =
+      Boolean(retailerId) && String(raw.retailer?._id) === String(retailerId);
+    const product = isOwnerRetailer
+      ? raw
+      : {
+          ...raw,
+          variant: Array.isArray(raw.variant)
+            ? raw.variant.map(({ costPrice: _cp, ...v }: any) => v)
+            : raw.variant,
+        };
+
     return await attachOffer({ ...product, retailerId: product.retailer?._id });
   }
 
@@ -148,7 +160,7 @@ export class ProductCatalogSubService {
               },
             },
             { $unwind: { path: '$retailer', preserveNullAndEmptyArrays: true } },
-            { $project: { name: 1, type: 1, brand: 1, price: 1, images: 1, availability: 1, sneakerAttributes: 1, retailer: 1 } },
+            { $project: { name: 1, type: 1, categoryId: 1, retailerId: 1, styleCode: 1, brand: 1, price: 1, images: 1, availability: 1, sneakerAttributes: 1, retailer: 1 } },
           ],
           as: 'product',
         },
@@ -159,7 +171,7 @@ export class ProductCatalogSubService {
       { $replaceRoot: { newRoot: { $mergeObjects: ['$product', { viewedAt: '$viewedAt' }] } } },
     ]);
 
-    return result;
+    return await attachOffers(result);
   }
 
   static async getNewArrivals(query: Record<string, unknown>) {
@@ -187,7 +199,7 @@ export class ProductCatalogSubService {
               },
             },
             { $unwind: { path: '$retailer', preserveNullAndEmptyArrays: true } },
-            { $project: { name: 1, type: 1, brand: 1, price: 1, images: 1, availability: 1, sneakerAttributes: 1, createdAt: 1, retailer: 1 } },
+            { $project: { name: 1, type: 1, categoryId: 1, retailerId: 1, styleCode: 1, brand: 1, price: 1, images: 1, availability: 1, sneakerAttributes: 1, createdAt: 1, retailer: 1 } },
           ],
           total: [{ $count: 'count' }],
         },
@@ -196,8 +208,9 @@ export class ProductCatalogSubService {
 
     const [result] = await ProductModel.aggregate(pipeline);
     const total = result?.total?.[0]?.count ?? 0;
+    const data = await attachOffers(result?.data ?? []);
 
-    return { meta: { page, limit, total }, data: result?.data ?? [] };
+    return { meta: { page, limit, total }, data };
   }
 }
 

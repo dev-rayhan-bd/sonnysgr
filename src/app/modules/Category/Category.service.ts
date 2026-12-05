@@ -82,10 +82,19 @@ const getAllCategories = async (query: Record<string, unknown>) => {
     .sort()
     .paginate();
 
-  const [data, meta] = await Promise.all([
-    queryBuilder.modelQuery.lean(),
+  const [rawData, meta] = await Promise.all([
+    queryBuilder.modelQuery.lean<ICategory[]>(),
     queryBuilder.countTotal(),
   ]);
+
+  const counts = await Promise.all(
+    rawData.map((category) => ProductModel.countDocuments(categoryProductMatch(category)))
+  );
+
+  const data = rawData.map((category, index) => ({
+    ...category,
+    productCount: counts[index],
+  }));
 
   return { meta, data };
 };

@@ -178,12 +178,23 @@ export class PromotionCommandSubService {
   }
 
   /**
-   * Save draft promotion
+   * Save draft promotion.
+   * Unscheduled drafts leave startAt/expiresAt as null until published.
    */
   private static async saveDraftPromotion(payload: IPromotion) {
-    // A draft keeps whatever window was typed so reopening it shows the same dates,
-    // but publishing later recomputes from that moment.
-    const { startAt, expiresAt, duration } = this.resolveWindow(payload, new Date());
+    const hasWindowDates = Boolean(payload.scheduledAt || payload.startAt || (payload as any).endAt);
+    let startAt: Date | null = null;
+    let expiresAt: Date | null = null;
+    let duration = Number(payload.duration) || 24;
+
+    if (hasWindowDates) {
+      const resolved = this.resolveWindow(payload, new Date());
+      startAt = resolved.startAt;
+      expiresAt = resolved.expiresAt;
+      duration = resolved.duration;
+    } else {
+      delete (payload as any).endAt;
+    }
 
     const promotion = await PromotionModel.create({
       ...payload,
@@ -353,8 +364,19 @@ export class PromotionCommandSubService {
     }
 
     const set: Record<string, unknown> = {};
-    for (const key of ['title', 'content', 'type', 'recepient'] as const) {
+    for (const key of ['title', 'content', 'type'] as const) {
       if (payload[key] !== undefined) set[key] = payload[key];
+    }
+    if (payload.recipients !== undefined || payload.recepient !== undefined) {
+      const stagedRecipients: Partial<IPromotion> & Record<string, any> = {
+        recipients: payload.recipients,
+        recepient: payload.recepient,
+      };
+      this.normaliseRecipients(stagedRecipients);
+      set.recipients = stagedRecipients.recipients;
+      if (stagedRecipients.recepient) {
+        set.recepient = stagedRecipients.recepient;
+      }
     }
     if (payload.duration !== undefined) set.duration = Number(payload.duration);
 

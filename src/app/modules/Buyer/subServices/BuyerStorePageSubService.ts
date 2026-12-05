@@ -263,7 +263,6 @@ export class BuyerStorePageSubService {
       variant: Array.isArray(p.variant)
         ? p.variant.map(({ costPrice: _cp, ...v }: any) => v)
         : p.variant,
-      ...(promotion ? { promotion: this.priceWithDiscount(p.price, promotion.discount) } : {}),
     }));
 
     // Every card shows its own running offer, whether or not the buyer arrived from a banner
@@ -289,10 +288,17 @@ export class BuyerStorePageSubService {
     promotionId: unknown,
     storeObjectId: mongoose.Types.ObjectId
   ) {
-    if (!promotionId || !mongoose.Types.ObjectId.isValid(String(promotionId))) return null;
+    if (promotionId === undefined || promotionId === null || String(promotionId).trim() === "") {
+      return null;
+    }
+
+    const id = String(promotionId).trim();
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      throw new AppError(StatusCodes.BAD_REQUEST, "Invalid promotion ID.");
+    }
 
     const promotion = await PromotionModel.findOne({
-      _id: new mongoose.Types.ObjectId(String(promotionId)),
+      _id: new mongoose.Types.ObjectId(id),
       retailerID: storeObjectId,
       status: ENUM_PROMOTION_STATUS.ACTIVE,
       isActive: true,
@@ -300,7 +306,9 @@ export class BuyerStorePageSubService {
       .select("title discount targeting")
       .lean<any>();
 
-    if (!promotion) return null;
+    if (!promotion) {
+      throw new AppError(StatusCodes.NOT_FOUND, "Promotion not found or no longer active.");
+    }
 
     const keywords: string[] = promotion.targeting?.keywords || [];
     const categoryRefs = [
@@ -331,23 +339,6 @@ export class BuyerStorePageSubService {
     }
 
     return promotion;
-  }
-
-  /** The banner's own discount on the list price. Each card's `offer` carries the price checkout charges. */
-  private static priceWithDiscount(price: number, discount: any) {
-    if (!discount?.kind) return null;
-
-    let discounted = price;
-    if (discount.kind === "PERCENT") discounted = price - (price * Number(discount.value)) / 100;
-    else if (discount.kind === "AMOUNT") discounted = price - Number(discount.value);
-
-    const final = Math.max(0, Math.round(discounted * 100) / 100);
-
-    return {
-      label: discount.label || "",
-      originalPrice: price,
-      discountedPrice: discount.kind === "CUSTOM" ? null : final,
-    };
   }
 }
 

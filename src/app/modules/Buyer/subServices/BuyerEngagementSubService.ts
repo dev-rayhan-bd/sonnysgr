@@ -10,6 +10,7 @@ import escapeRegex from "../../../../utilities/escapeRegex";
 import { ENUM_PRODUCT_AVAILABILITY } from "../../../../utilities/enum";
 import AppError from "../../../errors/AppError";
 import { StatusCodes } from "http-status-codes";
+import { attachOffers } from "../../Promotion/Promotion.offers";
 
 /**
  * Sub-Service dedicated to Buyer Engagement Feeds:
@@ -106,17 +107,26 @@ export class BuyerEngagementSubService {
       (brand: string) => new RegExp(`^${escapeRegex(brand)}$`, "i")
     );
 
-    const products = await ProductModel.find({
+    const rawProducts = await ProductModel.find({
       ...(await approvedStoreMatch()),
       brand: { $in: brandMatchers },
       availability: { $in: [ENUM_PRODUCT_AVAILABILITY.ACTIVE, ENUM_PRODUCT_AVAILABILITY.LOW_STOCK] },
     })
-      .select("name brand price images availability variant styleCode sneakerAttributes")
+      .select("name brand price images availability variant styleCode sneakerAttributes retailerId type categoryId")
       .sort({ createdAt: -1 })
       .limit(10)
       .lean();
 
-    return { followedBrandProduct: products };
+    const safeProducts = (rawProducts as any[]).map((p) => ({
+      ...p,
+      variant: Array.isArray(p.variant)
+        ? p.variant.map(({ costPrice: _cp, ...v }: any) => v)
+        : p.variant,
+    }));
+
+    const followedBrandProduct = await attachOffers(safeProducts);
+
+    return { followedBrandProduct };
   }
 
   /**

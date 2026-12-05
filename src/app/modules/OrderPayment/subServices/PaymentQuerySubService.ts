@@ -4,7 +4,7 @@ import AppError from "../../../errors/AppError";
 import AggregationBuilder from "../../../builder/AggregationBuilder";
 import OrderPaymentModel from "../OrderPayment.model";
 import { OrderModel } from "../../Order/Order.model";
-import { ORDER_PAYMENT_STATUS } from "../OrderPayment.constant";
+import { ORDER_PAYMENT_STATUS, withHoldBalance } from "../OrderPayment.constant";
 
 /** Fields the app may see. Never expose gatewayResponse or Stripe ids. */
 const PUBLIC_PAYMENT_PROJECTION = {
@@ -52,7 +52,18 @@ export class PaymentQuerySubService {
         .select(
           "orderNumber orderType orderStatus paymentStatus totalAmount partialPayment holdingTime holdingStartTime holdingEndTime pickupVerificationCode"
         )
-        .lean(),
+        .lean<{
+          orderNumber?: string;
+          orderType?: string;
+          orderStatus?: string;
+          paymentStatus?: string;
+          totalAmount?: number;
+          partialPayment?: number;
+          holdingTime?: number;
+          holdingStartTime?: Date | null;
+          holdingEndTime?: Date | null;
+          pickupVerificationCode?: string;
+        } | null>(),
       OrderPaymentModel.findOne({ orderId, buyerId }).sort({ createdAt: -1 }).select(PUBLIC_PAYMENT_PROJECTION).lean(),
     ]);
 
@@ -60,7 +71,7 @@ export class PaymentQuerySubService {
       throw new AppError(StatusCodes.NOT_FOUND, "Order not found.");
     }
 
-    return { order, payment: payment ? withResumableLink(payment) : null };
+    return { order: withHoldBalance(order), payment: payment ? withResumableLink(payment) : null };
   }
 
   /** Buyer billing history: paginated, newest first. */

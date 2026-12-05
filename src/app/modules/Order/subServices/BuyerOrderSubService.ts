@@ -8,7 +8,7 @@ import { OrderInventorySubService } from './OrderInventorySubService';
 import { OrderNotificationSubService } from './OrderNotificationSubService';
 import OrderPaymentFacadeService from '../../OrderPayment/OrderPaymentFacadeService';
 import OrderPaymentModel from '../../OrderPayment/OrderPayment.model';
-import { HOLD_DEPOSIT_RULES, REFUND_REASON } from '../../OrderPayment/OrderPayment.constant';
+import { HOLD_DEPOSIT_RULES, REFUND_REASON, withHoldBalance } from '../../OrderPayment/OrderPayment.constant';
 import { runInTransaction } from '../../OrderPayment/OrderPayment.utils';
 import { OrderPickupVerificationSubService } from './OrderPickupVerificationSubService';
 
@@ -51,12 +51,12 @@ export class BuyerOrderSubService {
       .paginate()
       .fields();
 
-    const [data, meta] = await Promise.all([
+    const [rawData, meta] = await Promise.all([
       queryBuilder.modelQuery.lean(),
       queryBuilder.countTotal(),
     ]);
 
-    return { data, meta };
+    return { data: rawData.map((o: any) => withHoldBalance(o)), meta };
   }
 
   /**
@@ -121,10 +121,10 @@ export class BuyerOrderSubService {
       order.pickupVerificationCode
     );
 
-    return {
+    return withHoldBalance({
       ...order,
       pickupVerificationCode,
-    };
+    });
   }
 
   /**

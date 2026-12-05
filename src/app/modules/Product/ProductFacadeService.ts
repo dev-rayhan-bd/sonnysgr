@@ -38,8 +38,8 @@ export class ProductFacadeService {
     return await ProductCatalogSubService.getAllProducts(query);
   }
 
-  static async getProductDetailById(productId: string, buyerId?: string) {
-    const product = await ProductCatalogSubService.getProductDetailById(productId);
+  static async getProductDetailById(productId: string, buyerId?: string, retailerId?: string) {
+    const product = await ProductCatalogSubService.getProductDetailById(productId, retailerId);
 
     // Module 18.2: count the view for the owning store's analytics (non-blocking)
     if (product?.retailer?._id) {

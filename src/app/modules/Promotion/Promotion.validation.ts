@@ -69,24 +69,26 @@ const discountSchema = jsonish(
     )
 ).optional();
 
+const recipientsSchema = jsonish(
+  z.union([
+    z.array(z.nativeEnum(ENUM_PROMOTION_RECEIVER_TYPE)).min(1).max(3),
+    z.nativeEnum(ENUM_PROMOTION_RECEIVER_TYPE).transform((v) => [v]),
+    z.string().transform((s) =>
+      s
+        .split(",")
+        .map((p) => p.trim())
+        .filter(Boolean)
+    ),
+  ])
+).optional();
+
 const createNewPromotionValidation = z.object({
   body: z.object({
     title: z.string().min(1, "Title is required"),
     content: z.string().min(1, "Content is required"),
     type: z.nativeEnum(ENUM_PROMOTION_TYPE),
     // Step 2 of the wizard is multi-select; `recepient` alone is accepted for older clients
-    recipients: jsonish(
-      z.union([
-        z.array(z.nativeEnum(ENUM_PROMOTION_RECEIVER_TYPE)).min(1).max(3),
-        z.nativeEnum(ENUM_PROMOTION_RECEIVER_TYPE).transform((v) => [v]),
-        z.string().transform((s) =>
-          s
-            .split(",")
-            .map((p) => p.trim())
-            .filter(Boolean)
-        ),
-      ])
-    ).optional(),
+    recipients: recipientsSchema,
     recepient: z.nativeEnum(ENUM_PROMOTION_RECEIVER_TYPE).optional(),
     // The push notification composer on step 1, separate from the promotion's own copy
     pushTitle: z.string().trim().max(120).optional(),
@@ -155,6 +157,7 @@ const editPromotionValidation = z.object({
       title: z.string().trim().min(1, "Title cannot be empty").optional(),
       content: z.string().trim().min(1, "Content cannot be empty").optional(),
       type: z.nativeEnum(ENUM_PROMOTION_TYPE).optional(),
+      recipients: recipientsSchema,
       recepient: z.nativeEnum(ENUM_PROMOTION_RECEIVER_TYPE).optional(),
       duration: z.coerce.number().min(1, "Minimum 1 hour required.").optional(),
       scheduledAt: futureDate.optional(),

@@ -87,9 +87,11 @@ const getTrendingNowAndRecentSearchesController = catchAsync(
 const getProductDetailByIdController = catchAsync(async (req, res) => {
   const { user } = req as AuthRequest;
   const buyerId = user?.role === "Buyer" ? user.profileId : undefined;
+  const retailerId = user?.role === "Retailer" ? user.profileId : undefined;
   const result = await ProductServices.getProductDetailsByIdService(
     req.params.id,
     buyerId,
+    retailerId,
   );
 
   sendResponse(res, {

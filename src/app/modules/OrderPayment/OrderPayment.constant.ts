@@ -80,6 +80,32 @@ export const toCents = (amount: number) => Math.round(amount * 100);
 /** Round money to 2 decimals to avoid float drift in sums. */
 export const roundMoney = (amount: number) => Math.round(amount * 100) / 100;
 
+/**
+ * Attach server-computed deposit & remaining balance fields to an order object so
+ * hold details / status APIs survive app restarts without client-side memory.
+ */
+export const withHoldBalance = <
+  T extends { orderType?: string; orderStatus?: string; totalAmount?: number; partialPayment?: number }
+>(
+  order: T
+) => {
+  const isHold = order.orderType === "HOLD" || order.orderStatus === "HOLDING";
+  if (!isHold) return order;
+
+  const depositPaid = roundMoney(order.partialPayment || 0);
+  const remaining =
+    order.orderStatus === "COMPLETED"
+      ? 0
+      : roundMoney(Math.max(0, (order.totalAmount || 0) - depositPaid));
+
+  return {
+    ...order,
+    depositPaid,
+    remainingBalanceToPay: remaining,
+    remainingBalanceAtCounter: remaining,
+  };
+};
+
 export const PROMO_CODES: Record<string, { percent?: number; fixed?: number }> = {
   WELCOME10: { percent: 10 },
   GOSNKR20: { percent: 20 },

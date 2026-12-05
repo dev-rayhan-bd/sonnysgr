@@ -4,6 +4,7 @@ import { StatusCodes } from 'http-status-codes';
 import { IJwtPayload } from '../../../../interface/jwt.interface';
 import { OrderItemModel, OrderModel } from '../Order.model';
 import { RETAILER_ORDER_STAGE_STATUSES, getRetailerStageStatusFilter } from '../Order.constant';
+import { withHoldBalance } from '../../OrderPayment/OrderPayment.constant';
 
 /**
  * Sub-Service dedicated to Retailer 4-Stage Orders Feeds & Performance Metrics
@@ -227,6 +228,10 @@ export class RetailerOrderQuerySubService {
       throw new AppError(StatusCodes.NOT_FOUND, 'Order not found.');
     }
 
-    return result[0];
+    const detail = result[0];
+    if (detail?.order) {
+      detail.order = withHoldBalance(detail.order);
+    }
+    return detail;
   }
 }

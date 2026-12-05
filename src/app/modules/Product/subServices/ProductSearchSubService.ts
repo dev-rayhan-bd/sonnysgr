@@ -101,14 +101,16 @@ export class ProductSearchSubService {
     }
 
     // Top trending sneakers based on inventory search count or latest popular releases
-    const trendingProducts = await ProductModel.find({
+    const rawTrending = await ProductModel.find({
       ...(await approvedStoreMatch()),
       availability: { $in: ['Active', 'In Stock'] },
     })
-      .select('name brand images price styleCode sneakerAttributes')
+      .select('name brand images price styleCode sneakerAttributes retailerId type categoryId')
       .sort({ totalSearchCount: -1, createdAt: -1 })
       .limit(6)
       .lean();
+
+    const trendingProducts = await attachOffers(rawTrending as any[]);
 
     return {
       recentSearches,
